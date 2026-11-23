@@ -755,6 +755,11 @@
           <button onclick="recalcularAlertas()" class="btn btn-warn">🔁 Recalcular alertas</button>
         </div>
 <div class="border-t pt-2 space-y-1 solo-admin hidden">
+          <div class="font-black text-xs">📁 Plantillas y formatos institucionales</div>
+          <p class="text-[11px] text-slate-600">Pegue el enlace (por ejemplo, la carpeta de Drive con los formatos). Todos los usuarios verán arriba el botón «📁 Plantillas y formatos institucionales». Déjelo vacío para quitarlo. La carpeta debe estar compartida como lector con quienes la van a abrir.</p>
+          <div class="flex gap-2"><input id="adm-formatos" class="inp flex-1" placeholder="https://drive.google.com/drive/folders/…"><button onclick="guardarEnlaceFormatos()" class="btn btn-ok">💾 Guardar</button></div>
+        </div>
+<div class="border-t pt-2 space-y-1 solo-admin hidden">
           <div class="flex justify-between items-center"><div class="font-black text-xs">💾 Estado de respaldos</div><button onclick="cargarRespaldos('rs-inst')" class="btn btn-sec py-1">🔄</button></div>
           <div id="rs-inst" class="text-[11px]"></div>
         </div>
@@ -1407,7 +1412,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.27.3';
+const VERSION_CLIENTE = '4.27.4';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1535,6 +1540,7 @@ function iniciarApp() {
   $('nav').innerHTML = tabs.map(t => `<button data-tab="${t[0]}" onclick="irTab('${t[0]}')" class="tabbtn px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap">${t[1]}</button>`).join('');
   document.querySelectorAll('.solo-rectora').forEach(e => e.classList.toggle('hidden', R !== 'RECTORA' && !(R === 'ADMINISTRADOR' && e.closest('#tab-institucion'))));
   document.querySelectorAll('.solo-admin').forEach(e => e.classList.toggle('hidden', R !== 'ADMINISTRADOR'));
+  pintarFormatos(); // v4.27.4
   document.querySelectorAll('.solo-insp').forEach(e => e.classList.toggle('hidden', !esInspeccion())); // v4.27: Rectorado los tiene en Informes → 📅 Asistencia
   if (R !== 'DOCENTE' && R !== 'ADMINISTRADOR') { prepararFiltrosDirectivos(); prepararInasistencias(); }
   irTab(tabs[0][0]);
@@ -2359,6 +2365,7 @@ function pintarMenuDoc() {
   if (inf.length) g.push({ t: '📄 Informes', c: '#475569', items: inf });
   if (S.cat.coordinador) g.push({ t: '📂 Coordinación', c: '#c2410c', items: [it('📤 Subir planificaciones de mis docentes', () => irTab('planif')), it('✅ Ver qué docentes ya entregaron', () => irTab('planif'))] });
   g.push({ t: '📅 Cronograma escolar', c: '#0e7490', items: [it('Ver cronograma', () => irTab('crono'))] });
+  if (S.cat.enlaceFormatos) g.push({ t: '📁 Plantillas y formatos', c: '#047857', items: [it('Abrir plantillas y formatos institucionales', () => window.open(S.cat.enlaceFormatos, '_blank', 'noopener'))] }); // v4.27.4
   $('dm-menu').innerHTML = g.map((x, n) => `<div class="dm-grupo"><button class="dm-btn" style="background:${x.c}" onclick="dmAbrir(${n}, event)">${x.t} ▾</button>
     <div class="dm-panel hidden" id="dm-p-${n}">${x.items.map(y => `<button class="dm-item ${y.sel ? 'dm-sel' : ''}" onclick="dmIr(${y.i})">${y.sel ? '✔ ' : ''}${esc(y.t)}</button>`).join('')}</div></div>`).join('');
 }
@@ -5095,6 +5102,17 @@ function verCasosEst(id) {
   $('cv-cont').innerHTML = `<h3 class="font-black text-sm">⚠️ Caso(s) de seguimiento · ${esc(l[0].estudiante)}</h3>
     <p class="text-[11px] text-slate-600">${nivel === 'TUTOR' ? 'Como tutor/a puede agregar novedades del caso o del seguimiento.' : 'Información reservada, solo para conocer el caso y aplicar las acciones a seguir en su asignatura. No la comparta.'}</p>` + l.map(c => casoHtml(c, nivel)).join('');
   abrirModal('m-caso-ver');
+}
+// ---- v4.27.4: plantillas y formatos institucionales ----
+function pintarFormatos() {
+  // v4.27.4: va en la barra de menús, junto a las demás pestañas (y en el menú de colores del docente)
+  const u = (S.cat && S.cat.enlaceFormatos) || '', nav = $('nav');
+  if ($('nav-formatos')) $('nav-formatos').remove();
+  if (u && nav) nav.insertAdjacentHTML('beforeend', `<a id="nav-formatos" href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 whitespace-nowrap" title="Se abre en una pestaña nueva">📁 Plantillas y formatos</a>`);
+  if ($('adm-formatos') && document.activeElement !== $('adm-formatos')) $('adm-formatos').value = u;
+}
+async function guardarEnlaceFormatos() {
+  await run(async () => { const r = await apiT('apiGuardarEnlaceFormatos', $('adm-formatos').value.trim()); toast(r.mensaje, 'ok'); S.cat.enlaceFormatos = $('adm-formatos').value.trim(); pintarFormatos(); });
 }
 function cerrarImpresion() { $('v-print').classList.add('hidden'); $('v-app').classList.remove('hidden'); }
 </script>
