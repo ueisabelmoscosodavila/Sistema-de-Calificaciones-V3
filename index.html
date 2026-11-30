@@ -821,7 +821,7 @@
           <div><label class="lbl">3. Paralelo</label><select id="pl-par" class="inp" onchange="plCambio(true)"></select></div>
           <div id="pl-asig-box"><label class="lbl">4. Asignatura</label><select id="pl-asig" class="inp" onchange="plCargar()"></select></div>
           <div><label class="lbl">5. Trimestre</label><select id="pl-trim" class="inp" onchange="plCambio(true)"></select></div>
-          <div><label class="lbl">6. Corte de alerta</label><select id="pl-corte" class="inp" onchange="plCargar()"></select></div>
+          <div id="pl-corte-w"><label class="lbl">6. Corte de alerta</label><select id="pl-corte" class="inp" onchange="plCargar()"></select></div>
         </div>
         <div id="pl-corte-info"></div><div id="pl-avisos"></div>
         <div id="pl-subs" class="flex flex-wrap gap-1"></div>
@@ -1412,7 +1412,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.29';
+const VERSION_CLIENTE = '4.30';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2338,10 +2338,21 @@ function infoCortesMenu() {
     return { id: o.value, nombre: o.text, n: k + 1, est, txt, dias: p.cierre ? dias(p.cierre) : null }; });
   return cs;
 }
+function infoTrimIni() {
+  // v4.30: Inicial y Preparatoria se califican por trimestre (sin cortes)
+  const h = S.cat.hoy, t = Number($('pl-trim').value), j = $('pl-jor').value, g = $('pl-gra').value, fm = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
+  const p = (S.cat.periodos || []).find(x => x.tipo === 'TRIMESTRE' && Number(x.trimestre) === t && (x.jornada === 'Ambas' || x.jornada === j) && (!(x.grados || []).length || x.grados.includes(g)));
+  if (!p || !p.inicio || !p.cierre) return '';
+  if (h < p.inicio) return `<span class="text-amber-800">📅 ${t}° trimestre: abre el ${fm(p.inicio)}</span>`;
+  if (h > p.cierre) return `<span class="text-amber-800">📅 ${t}° trimestre cerrado (${fm(p.cierre)})</span>`;
+  const n = Math.round((new Date(p.cierre + 'T12:00:00') - new Date(h + 'T12:00:00')) / 86400000);
+  return `<span class="${n <= 3 ? 'text-red-700 animate-pulse' : 'text-emerald-800'}">🧩 ${t}° trimestre abierto hasta el ${fm(p.cierre)} · ${n === 0 ? 'HOY se cierra' : n === 1 ? 'se cierra mañana' : 'faltan ' + n + ' días'}</span>`;
+}
 function pintarMenuDoc() {
   const subs = S.plSubs || [], has = k => subs.find(x => x[0] === k), acc = S.menuAcc = [], add = f => { acc.push(f); return acc.length - 1; };
   const it = (t, f, sel) => ({ t, i: add(f), sel });
-  const cs = infoCortesMenu(), ab = cs.find(c => c.est === 'abierto');
+  const cs = esIni($('pl-gra').value) ? [] : infoCortesMenu(), ab = cs.find(c => c.est === 'abierto');
+  if (esIni($('pl-gra').value)) $('dm-corte').innerHTML = infoTrimIni(); else
   $('dm-corte').innerHTML = ab ? `<span class="${ab.dias <= 3 ? 'text-red-700 animate-pulse' : 'text-emerald-800'}">⚠️ ${esc(ab.nombre)} de ${cs.length} abierto · ${ab.dias === 0 ? 'HOY se cierra' : ab.dias === 1 ? 'se cierra mañana' : 'faltan ' + ab.dias + ' días'} (cierra el ${esc(ab.txt.match(/\d\d\/\d\d/) ? ab.txt.match(/\d\d\/\d\d/)[0] : '')})</span>`
     : (cs.length ? '<span class="text-amber-800">📅 No hay un corte abierto hoy (registro de insumos cerrado)</span>' : '');
   const lbl = (subs.find(x => x[0] === S.sub) || [])[1] || '', cAct = cs.find(c => c.id === $('pl-corte').value);
@@ -2922,7 +2933,7 @@ const INF_DEF = {
   alertas: { tit: '⚠️ Alertas de bajo desempeño', ayuda: 'Estudiantes en alerta en el corte elegido. Con «Todas» sale un solo informe con todas las asignaturas del curso.' },
   mensual: { tit: '📄 Insumos del corte', ayuda: 'Insumos y refuerzos registrados dentro de las fechas del corte; un informe por asignatura marcada.' },
   asis: { tit: '📅 Asistencia', ayuda: 'Resumen del trimestre del curso o alertas del mes (por curso o de toda la jornada).', opL: 'Informe', ops: [['asistencia', 'Resumen del trimestre (curso)'], ['alertas_c', 'Alertas de asistencia del mes – curso'], ['alertas_j', 'Alertas de asistencia del mes – toda la jornada']] },
-  ini: { tit: '🌱 Inicial / Preparatoria', ayuda: 'Informes por destrezas de Educación Inicial y Preparatoria.', opL: 'Informe', ops: [['ambitos', 'Informe por ámbitos (tabulación y gráficos)'], ['ficha_inicial', 'Ficha cualitativa por estudiante (Rectorado)']] },
+  ini: { tit: '🌱 Inicial / Preparatoria', ayuda: 'Informes por destrezas de Educación Inicial y Preparatoria.', opL: 'Informe', ops: [['alertas_prep', 'Alertas tempranas de Preparatoria (trimestre, ítems)'], ['ambitos', 'Informe por ámbitos (tabulación y gráficos)'], ['ficha_inicial', 'Ficha cualitativa por estudiante (Rectorado)']] },
   nomina: { tit: '🎒 Nómina del curso', ayuda: 'Lista de estudiantes matriculados.' }
 };
 function camposInf(k, op) {
@@ -2962,6 +2973,7 @@ async function genInf() {
   if (k === 'sabana') { cerrarModal('m-inf'); return genCursoAsig(op === 'A'); }
   if (k === 'nomina') { cerrarModal('m-inf'); return imprimirNomina('inf'); }
   if (k === 'asis' && op !== 'asistencia') { cerrarModal('m-inf'); return genAlertasAsis(op === 'alertas_j'); }
+  if (k === 'alertas' && esIni(base.grado)) { cerrarModal('m-inf'); return run(async () => mostrarReporte(await apiT('apiReporte', 'alertas_prep', Object.assign({}, base, { asignatura: '' })))); } // v4.30: sin cortes
   if (k === 'asis' || k === 'ini') { cerrarModal('m-inf'); return run(async () => mostrarReporte(await apiT('apiReporte', op, base))); }
   const marc = [...$('mi-asig').querySelectorAll('input:checked')].map(i => i.value), total = $('mi-asig').querySelectorAll('input').length;
   if (!marc.length) return toast('Marque al menos una asignatura (o «Todas»).', 'err');
@@ -3888,13 +3900,15 @@ function plCambio(cargar) {
   $('pl-asig').onchange = () => plCambio(true);
   $('pl-asig-box').classList.toggle('hidden', esIni(g) && asigs.length <= 1 && asigs[0] === 'Destrezas (Docente de Aula)'); // v4.28: ECA / EF en Preparatoria eligen su asignatura
   cargarCortes('pl-corte', $('pl-jor').value, $('pl-trim').value, $('pl-corte').value, $('pl-gra').value);
+  $('pl-corte-w').classList.toggle('hidden', esIni(g)); // v4.30: Inicial y Preparatoria no usan cortes
+  if (!S.cat.bloqueo && $('pl-bloqueo')) $('pl-bloqueo').textContent = esIni(g) ? '🟢 Registro según fechas del trimestre' : '🟢 Registro según fechas de corte';
   const tutor = pf.esTutor && pf.tutorGrado === g && pf.tutorParalelo === p && pf.jornadas.includes($('pl-jor').value) && (!pf.tutorJornada || pf.tutorJornada === $('pl-jor').value);
   S.pl.tutor = tutor;
   cargarCasosCurso(); // v4.27: avisos ⚠️ de casos de seguimiento en este curso
   $('pl-tutor').classList.toggle('hidden', !tutor);
   const asig = $('pl-asig').value, tipoA = tipoAsig(asig);
   let subs;
-  if (esIni(g)) subs = asig === 'Destrezas (Docente de Aula)' ? [['items', '🧩 Ítems del trimestre (por estudiante)'], ['ini', '🌱 Destrezas por corte (registro anterior)']].concat(S.cat.params.piloto ? [['trans', '🌱 Proyecto transdisciplinar (trimestre)']] : []) : [['items', '🧩 Ítems del trimestre (por estudiante)']]; // v4.28
+  if (esIni(g)) subs = asig === 'Destrezas (Docente de Aula)' ? [['items', '🧩 Ítems del trimestre (por estudiante)']].concat(S.cat.params.piloto ? [['trans', '🌱 Proyecto transdisciplinar (trimestre)']] : []) : [['items', '🧩 Ítems del trimestre (por estudiante)']]; // v4.28
   else if (tipoA === 'LECTURA') subs = [['lec', '📖 Animación a la lectura (hasta 6 notas → cualitativa)']];
   else if (tipoA === 'OVP') subs = [['ovp', '🧭 Orientación Vocacional y Profesional (cualitativa)']];
   else if (tipoA === 'OPTATIVA') subs = [['opt', /PPE|participaci[oó]n estudiantil/i.test(asig) ? '🙋 Participación Estudiantil (registro interno, no va a la boleta)' : '🎨 Optativa – evaluación cualitativa (no se promedia)']];
@@ -3929,7 +3943,8 @@ function plCambio(cargar) {
   if (tipoA) inf.push(['cual:' + tipoA, '📘 Informe trimestral cualitativo', 'btn-primary']);
   else if (!esIni(g)) inf.push(['alertas', '⚠️ Alertas de bajo desempeño (corte)', 'btn-warn'], ['mensual', '📄 Informe mensual de insumos (corte)', 'btn-primary'],
     ['obs:TRIMESTRAL', '📘 Informe trimestral (con observaciones)', 'btn-primary'], ['obs:ANUAL', '📊 Informe anual (con observaciones)', 'btn-primary']);
-  else if (esIni(g)) inf.push(['obs:TRIMESTRAL', '🌱 Informe trimestral de destrezas (con observaciones)', 'btn-ok'], ['ambitos', '📊 Informe por ámbitos (tabulación y gráficos)', 'btn-primary']);
+  if (esIni(g) && nivelG(g) === 'Preparatoria') inf.push(['alertas', '⚠️ Alertas tempranas del trimestre (ítems)', 'btn-warn']); // v4.30
+  if (esIni(g)) inf.push(['obs:TRIMESTRAL', '🌱 Informe trimestral de destrezas (con observaciones)', 'btn-ok'], ['ambitos', '📊 Informe por ámbitos (tabulación y gráficos)', 'btn-primary']);
   // v4.11: el docente con varias asignaturas en el curso (p. ej. docente de aula) puede sacar varias a la vez
   if (!tipoA && !esIni(g) && (pf.asignaturasPorGrado[g] || []).filter(a => !esCualArt9(a)).length > 1) inf.push(['varias', '📚 Informe de varias asignaturas', 'btn-ok']);
   if (tutor) inf.push(['cual:AIA', '⭐ Informe de Acompañamiento Integral', 'btn-ok']);
@@ -4455,7 +4470,7 @@ async function genVarias() {
 }
 async function informeDocente(tipo) {
   const c = plCtx();
-  if (esIni(c.grado)) c.asignatura = 'Destrezas (Docente de Aula)';
+  if (esIni(c.grado) && tipo !== 'alertas') c.asignatura = 'Destrezas (Docente de Aula)';
   await run(async () => mostrarReporte(await apiT('apiReporte', tipo, c)));
 }
 
@@ -4615,6 +4630,13 @@ function mostrarReporte(r) {
     h = encabezado(r, 'Distributivo docente', 'Jornada ' + F.jornada + ' · Horas = periodos pedagógicos semanales') +
       tabla(['N°', 'Docente', 'Cédula', 'Jornada', 'Tutoría', 'Clases (curso · asignatura)', 'Otras actividades', 'Total horas'], filas) +
       firmas([[r.vicerrector || '', 'Vicerrector/a – Jornada ' + F.jornada, 'ELABORADO'], [r.inst.rectora, 'Rectora', 'APROBADO']]) + norma(r);
+  } else if (r.tipo === 'alertas_prep') {
+    // v4.30: Preparatoria – alertas por ítems del trimestre (sin cortes)
+    const datos = ficha([['Jornada', F.jornada], ['Curso', curso], ['Trimestre', r.trimestre + '° trimestre'], F.asignatura ? ['Asignatura', F.asignatura] : null, r.tutor ? ['Docente tutor/a', r.tutor] : null,
+      ['Resumen', `${r.estudiantes} estudiantes · ${r.evaluados} con ítems calificados · ${new Set(r.filas.map(x => x.nombres)).size} en alerta`]]);
+    const filas = r.filas.map((x, n) => `<tr class="alerta"><td class="c">${n + 1}</td><td>${esc(x.cedula)}</td><td>${esc(x.nombres)}</td><td>${esc(x.asignatura)}</td><td>${esc(x.docente)}</td><td class="c b">${esc(x.detalle)}</td><td style="font-size:9px">${esc(x.bajos.join('; '))}</td></tr>`);
+    h = encabezado(r, 'Informe de alertas tempranas – Preparatoria', `Art. 10: la alerta se activa cuando el ${r.pct} % o más de los indicadores evaluados están entre E- y C+ (iniciado / en proceso). NE no cuenta. Educación Inicial no tiene alerta.`) + datos +
+      tabla(['N°', 'Cédula', 'Estudiante', 'Asignatura', 'Docente', 'Relación', 'Indicadores en iniciado / en proceso'], filas);
   } else if (r.tipo === 'ambitos') {
     // v4.11: Inicial y Preparatoria por ámbitos (bandas del Art. 7)
     orient = 'landscape';
@@ -5176,6 +5198,13 @@ async function copiarItems() {
   await run(async () => { const r = await apiT('apiCopiarItems', S.pl.ctx, $('it-cpar').value); toast(r.mensaje, 'ok'); ok = true; });
   if (ok) plCargar();
 }
+function alertaItemsCli(e) {
+  // v4.30: Preparatoria – alerta cuando el % de indicadores evaluados (sin NE) entre E- y C+ llega al parámetro
+  const d = S.pl.data; if (!d.esPrep) return null;
+  const v = e.trimestres[d.trimestre - 1].valores || {}, ev = Object.values(v).filter(x => LETRAS.includes(x));
+  const bajos = ev.filter(x => LETRAS.indexOf(x) <= 5).length, pct = d.alertaPct || 40;
+  return ev.length ? { alerta: bajos * 100 >= pct * ev.length, txt: bajos + ' de ' + ev.length + ' indicadores en iniciado / en proceso' } : null;
+}
 function completoItems(e) {
   const d = S.pl.data, t = d.trimestre - 1, act = d.items.filter(x => x.mio && x.estado !== 'INACTIVO');
   const v = e.trimestres[t].valores || {}; return { n: act.filter(x => v[x.id]).length, de: act.length };
@@ -5202,11 +5231,12 @@ function pintarEstItems() {
   el.innerHTML = `<div class="border rounded-2xl p-3 bg-white space-y-2">
       <div class="flex flex-wrap gap-2 items-center">
         <button onclick="moverItemsEst(-1)" class="btn btn-sec py-1" ${S.it.idx === 0 ? 'disabled' : ''}>◀</button>
-        <select id="it-sel" class="inp text-xs" style="width:auto;max-width:70%" onchange="irItemsEst(Number(this.value))">${d.estudiantes.map((x, i) => { const q = completoItems(x); return `<option value="${i}" ${i === S.it.idx ? 'selected' : ''}>${q.de && q.n >= q.de ? '✔ ' : (q.n ? '◐ ' : '○ ')}${i + 1}. ${esc(x.nombres)}</option>`; }).join('')}</select>
+        <select id="it-sel" class="inp text-xs" style="width:auto;max-width:70%" onchange="irItemsEst(Number(this.value))">${d.estudiantes.map((x, i) => { const q = completoItems(x); const al = alertaItemsCli(x); return `<option value="${i}" ${i === S.it.idx ? 'selected' : ''}>${al && al.alerta ? '⚠️ ' : ''}${q.de && q.n >= q.de ? '✔ ' : (q.n ? '◐ ' : '○ ')}${i + 1}. ${esc(x.nombres)}</option>`; }).join('')}</select>
         <button onclick="moverItemsEst(1)" class="btn btn-sec py-1" ${S.it.idx >= d.estudiantes.length - 1 ? 'disabled' : ''}>▶</button>
         <span class="text-[11px] text-slate-600">${c.n}/${c.de} ítems calificados en el ${t}° trimestre</span>
       </div>
       <div class="font-black text-sm">${nomEst(e)}</div>
+      ${(al => al ? `<div class="text-[11px] rounded-xl p-2 border ${al.alerta ? 'bg-red-50 border-red-300 text-red-800 font-bold' : 'bg-slate-50 border-slate-200 text-slate-600'}">${al.alerta ? '⚠️ Alerta temprana: ' : 'Sin alerta: '}${esc(al.txt)} (la alerta se activa desde el ${d.alertaPct}%)</div>` : (d.esPrep ? `<div class="text-[10px] text-slate-500">Alerta temprana (Preparatoria): se activa cuando el ${d.alertaPct}% o más de los indicadores evaluados están entre E- y C+. NE no cuenta.</div>` : ''))(alertaItemsCli(e))}
       ${bloq ? '<div class="text-[11px] bg-slate-100 border rounded-xl p-2">🔒 Hay calificaciones registradas por otro docente: no se pueden modificar.</div>' : ''}
       <div class="overflow-x-auto"><table class="w-full planilla"><thead><tr><th class="w-40">Ámbito</th><th style="text-align:left">Destreza, competencia o saber desagregado</th>${ROMANO.map((r, i) => `<th class="w-20 ${i + 1 === t ? 'bg-emerald-100' : ''}">${r}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
       <div><label class="lbl">Observación del ${t}° trimestre (logros y avances)</label><input id="it-obs" class="inp" maxlength="1500" value="${esc(e.trimestres[t - 1].obs || '')}" ${ed ? '' : 'disabled'}></div>
