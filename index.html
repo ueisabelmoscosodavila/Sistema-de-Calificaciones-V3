@@ -1432,7 +1432,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.32';
+const VERSION_CLIENTE = '4.32.1';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2610,9 +2610,9 @@ async function cargarPlanif() {
 async function cargarPPE() {
   await run(async () => {
     const r = S.ppeG = await apiT('apiGruposPPE', '');
-    const docOp = j => '<option value="">— Docente —</option>' + r.docentes.filter(d => !j || d.jornada === 'Ambas' || d.jornada === j).map(d => `<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join('');
+    const docOp = () => '<option value="">— Docente (cualquier jornada) —</option>' + r.docentes.map(d => `<option value="${esc(d.id)}">${esc(d.nombre)} · ${esc(d.jornada || '')}</option>`).join(''); // v4.32.1
     $('pp-form').innerHTML = `<input type="hidden" id="pp-id">
-      <div><label class="lbl">Jornada</label><select id="pp-jor" class="inp" ${r.jornadaFija ? 'disabled' : ''} onchange="$('pp-doc').innerHTML=S.ppeDocOp(this.value)">${opts(['Matutina', 'Vespertina'], r.jornadaFija || 'Matutina')}</select></div>
+      <div><label class="lbl">Jornada de los estudiantes</label><select id="pp-jor" class="inp" ${r.jornadaFija ? 'disabled' : ''}>${r.jornadaFija ? opts([r.jornadaFija], r.jornadaFija) : '<option value="">— Elija —</option>' + opts(['Matutina', 'Vespertina'])}</select></div>
       <div><label class="lbl">Docente</label><select id="pp-doc" class="inp">${docOp(r.jornadaFija || 'Matutina')}</select></div>
       <div><label class="lbl">Curso</label><select id="pp-gra" class="inp">${opts(r.grados)}</select></div>
       <div><label class="lbl">Paralelo(s)</label><div class="flex gap-3 py-2">${r.paralelos.map(p => `<label class="flex items-center gap-1"><input type="checkbox" class="pp-par" value="${p}"> ${p}</label>`).join('')}</div></div>
@@ -2623,7 +2623,7 @@ async function cargarPPE() {
       <div class="col-span-2 sm:col-span-4 flex gap-2"><button onclick="guardarPPE()" class="btn btn-ok">💾 Guardar grupo</button><button onclick="cargarPPE()" class="btn btn-sec">Limpiar</button><span class="text-[10px] text-slate-500 self-center">Sin fechas: se usa del inicio del 1° trimestre al cierre del 3°.</span></div>`;
     S.ppeDocOp = docOp;
     $('pp-area').innerHTML = r.grupos.length ? `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-violet-50"><tr><th class="text-left">Grupo (curso · día · horario)</th><th class="text-left">Docente</th><th>Estudiantes</th><th>Sesiones</th><th>Asistencia registrada</th><th></th></tr></thead><tbody>
-      ${r.grupos.map(g => `<tr><td class="text-left font-semibold">${esc(g.texto)}</td><td class="text-left">${esc(g.docente)}</td><td>${g.estudiantes}</td><td>${g.sesiones}</td><td class="${g.registradas < g.pasadas ? 'text-amber-700 font-bold' : 'text-emerald-700'}">${g.registradas} de ${g.pasadas} realizadas</td>
+      ${r.grupos.map(g => `<tr><td class="text-left font-semibold">${esc(g.texto)}</td><td class="text-left">${esc(g.docente)}</td><td class="${g.estudiantes ? '' : 'text-red-700 font-black'}">${g.estudiantes || '0 ⚠️ revise la jornada'}</td><td>${g.sesiones}</td><td class="${g.registradas < g.pasadas ? 'text-amber-700 font-bold' : 'text-emerald-700'}">${g.registradas} de ${g.pasadas} realizadas</td>
         <td class="whitespace-nowrap"><button onclick="editarPPE('${esc(g.id)}')" class="btn btn-sec py-0.5">✏️</button> <button onclick="regAsisPPE('${esc(g.id)}','${esc(g.jornada)}')" class="btn btn-sec py-0.5" title="Registro de asistencia">📋</button> ${g.paralelos.map(p => `<button onclick="infPPE('${esc(g.jornada)}','${esc(g.grado)}','${p}')" class="btn btn-ok py-0.5">🙋 ${p}</button>`).join(' ')} <button onclick="quitarPPE('${esc(g.id)}')" class="btn bg-red-50 text-red-700 py-0.5">🗑</button></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="card text-xs text-slate-500">Aún no hay grupos de Participación Estudiantil.</div>';
   });
