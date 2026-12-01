@@ -388,6 +388,18 @@
       <div id="pf-area" class="space-y-3"></div>
     </div>
 
+    <!-- v4.34: REVISIÓN DE PLANIFICACIONES (Vicerrectorado de la jornada / Rectorado) -->
+    <div id="tab-revplan" class="tab hidden space-y-3">
+      <div class="card space-y-2"><h3 class="font-black text-sm">📋 Revisión de planificaciones</h3>
+        <p class="text-[11px] text-slate-500">El coordinador sube cada planificación por asignatura y año (ya revisada por él). Vicerrectorado la abre aquí y la aprueba o registra observaciones; el coordinador y el docente ven el resultado.</p>
+        <div class="flex flex-wrap gap-2 items-end text-xs"><div id="rv-jor-w"><label class="lbl">Jornada</label><select id="rv-jor" class="inp" onchange="cargarRevPlan()">${'<option>Matutina</option><option>Vespertina</option><option value="Ambas">Ambas</option>'}</select></div>
+          <div><label class="lbl">Trimestre</label><select id="rv-trim" class="inp" onchange="cargarRevPlan(true)"><option value="1">1° trimestre</option><option value="2">2° trimestre</option><option value="3">3° trimestre</option></select></div>
+          <div><label class="lbl">Estado</label><select id="rv-est" class="inp" onchange="pintarRevPlan()"><option value="">Todos</option><option value="P">⏳ Por revisar</option><option value="O">↩️ Con observaciones</option><option value="A">✅ Aprobadas</option><option value="S">— Sin subir</option></select></div>
+          <button onclick="imprimirRevPlan()" class="btn btn-sec">🖨️ Informe</button></div>
+        <div id="rv-res" class="text-[11px]"></div></div>
+      <div id="rv-area" class="space-y-2"></div>
+    </div>
+
     <!-- v4.32: PARTICIPACIÓN ESTUDIANTIL (Vicerrectorado / Rectorado) -->
     <div id="tab-ppe" class="tab hidden space-y-3">
       <div class="card space-y-2"><h3 class="font-black text-sm">🙋 Participación Estudiantil – docente, día y horario</h3>
@@ -710,6 +722,11 @@
 
     <!-- PERMISOS (v4.17: ADMINISTRADOR) -->
     <div id="tab-permisos" class="tab hidden space-y-4">
+      <div class="card space-y-2"><h3 class="font-black text-sm">📋 Revisión de planificaciones (Vicerrectorado)</h3>
+        <p class="text-[11px] text-slate-500">Criterios del checklist, uno por línea (vacío = sin checklist: solo «Aprobada»). Para aprobar se deben marcar todos.</p>
+        <textarea id="cp-crit" class="inp" rows="4" placeholder="Datos informativos completos&#10;Destrezas con criterio de desempeño&#10;Indicadores de evaluación&#10;Adaptaciones curriculares NEE"></textarea>
+        <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="cp-obs"> Permitir que Vicerrectorado registre observaciones (devolver para corregir)</label>
+        <button onclick="guardarConfPlan()" class="btn btn-ok">💾 Guardar configuración</button></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="card space-y-2"><h3 class="font-black text-sm">🔑 Restablecer contraseñas</h3>
           <p class="text-[11px] text-slate-500">Solo el Administrador (o el rol al que se lo habilite en "Restablecer contraseñas de otros usuarios"). Los usuarios pueden recuperar su clave por correo con su cédula ("¿Olvidó su contraseña?").</p>
@@ -1432,7 +1449,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.33.1';
+const VERSION_CLIENTE = '4.34';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1550,7 +1567,7 @@ function iniciarApp() {
     : [['estudiantes', '🎒 Estudiantes'], ['optativas', '🎓 Optativas BGU'], ['informes', '📊 Informes'], ['seguimiento', '⚠️ Seguimiento y cumplimiento'], ['casos', '📁 Seguimiento de casos'], ['efb', '🎓 Evaluación final de Bachillerato'], ['malla', '📋 Distributivo'], ['consulta', '📖 Consulta de calificaciones'], ['proyectos', '🧩 Proyectos interdisciplinarios'], ['mejoras', '📝 Mejoras'], ['cierretrim', '🔒 Cierre de trimestre']]; // v4.28: las correcciones son solo de Rectorado
   // v4.17: las pestañas de funciones bloqueadas por el Administrador no se muestran
   const bloq = S.cat.bloqueos || [];
-  if (R === 'RECTORA' || R === 'VICERRECTORA_MATUTINA' || R === 'VICERRECTOR_VESPERTINA') tabs.push(['ppe', '🙋 Participación Estudiantil'], ['crono', '📅 Cronograma escolar']); // v4.26 · v4.32
+  if (R === 'RECTORA' || R === 'VICERRECTORA_MATUTINA' || R === 'VICERRECTOR_VESPERTINA') tabs.push(['revplan', '📋 Revisión de planificaciones'], ['ppe', '🙋 Participación Estudiantil'], ['crono', '📅 Cronograma escolar']); // v4.26 · v4.32 · v4.34
   TAB_FUN.casos = R === 'RECTORA' ? 'CASOS_VER' : (R === 'DOCENTE' ? 'D_CASOS' : 'CASOS'); // v4.27
   tabs = tabs.filter(t => !bloq.includes(TAB_FUN[t[0]]));
   document.body.classList.toggle('sin-reset', R !== 'ADMINISTRADOR' && bloq.includes('RESET_CLAVES')); // v4.26
@@ -1569,11 +1586,11 @@ function iniciarApp() {
   irTab(tabs[0][0]);
 }
 
-const TAB_FUN = { ppe: 'PPE_GRUPOS', misplan: 'MIS_PLANIF', planif: 'PLANIFICACIONES', consulta: 'CONSULTA', proyectos: 'PROYECTOS', mejoras: 'MEJORAS', correcciones: 'CORRECCIONES', estudiantes: 'ESTUDIANTES', docentes: 'DOCENTES', optativas: 'OPTATIVAS', periodos: 'PERIODOS', informes: 'INFORMES', seguimiento: 'SEGUIMIENTO', inasistencias: 'INASISTENCIAS', efb: 'EFB', malla: 'DISTRIBUTIVO', cierretrim: 'CIERRE_TRIM', institucion: 'INSTITUCION', cierre: 'CIERRE_ANIO' };
+const TAB_FUN = { revplan: 'PLAN_REVISION', ppe: 'PPE_GRUPOS', misplan: 'MIS_PLANIF', planif: 'PLANIFICACIONES', consulta: 'CONSULTA', proyectos: 'PROYECTOS', mejoras: 'MEJORAS', correcciones: 'CORRECCIONES', estudiantes: 'ESTUDIANTES', docentes: 'DOCENTES', optativas: 'OPTATIVAS', periodos: 'PERIODOS', informes: 'INFORMES', seguimiento: 'SEGUIMIENTO', inasistencias: 'INASISTENCIAS', efb: 'EFB', malla: 'DISTRIBUTIVO', cierretrim: 'CIERRE_TRIM', institucion: 'INSTITUCION', cierre: 'CIERRE_ANIO' };
 const SUB_FUN = { ppea: 'D_PPE', proy: 'D_PROYECTO', trans: 'D_PROYECTO', mej: 'D_MEJORA', form: 'D_FORMATIVA', ref: 'D_REFUERZO', sum: 'D_SUMATIVA', ini: 'D_DESTREZAS', items: 'D_DESTREZAS', obst: 'D_INFORMES', aia: 'D_CUALITATIVA', lec: 'D_CUALITATIVA', opt: 'D_CUALITATIVA', ovp: 'D_CUALITATIVA', asis: 'D_ASISTENCIA', just: 'D_ASISTENCIA', efb: 'D_EFB' };
 const esRect = () => S.ses && S.ses.rol === 'RECTORA';
 // ---- v4.18: "Solo ver" asignado por el Administrador: la pestaña se muestra sin botones de guardar (el servidor también lo impide) ----
-const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE/i;
+const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE|abrirRevPlan/i;
 function enLectura(tab) { return (S.cat && (S.cat.lectura || []).includes(TAB_FUN[tab])); }
 function aplicarLectura() {
   if (!S.cat || !(S.cat.lectura || []).length) return;
@@ -1588,7 +1605,7 @@ function aplicarLectura() {
 }
 new MutationObserver(() => { clearTimeout(S._lt); S._lt = setTimeout(aplicarLectura, 30); }).observe(document.body, { childList: true, subtree: true });
 const ON_TAB = {
-  permisos: () => { cargarPermisos(); cargarRespaldos('rs-adm'); iniHistorial(); cargarAdminExtras(); }, crono: () => cargarCrono(), casos: () => iniCasos(), planif: () => cargarPlanif(), misplan: () => cargarMisPlanif(), ppe: () => cargarPPE(), cierretrim: () => iniCierreTrim(), consulta: () => iniConsulta2(), proyectos: () => iniProyectos(), mejoras: () => iniMejoras(), correcciones: () => iniCorrecciones(),
+  permisos: () => { cargarConfPlan(); cargarPermisos(); cargarRespaldos('rs-adm'); iniHistorial(); cargarAdminExtras(); }, crono: () => cargarCrono(), casos: () => iniCasos(), planif: () => cargarPlanif(), misplan: () => cargarMisPlanif(), ppe: () => cargarPPE(), revplan: () => cargarRevPlan(), cierretrim: () => iniCierreTrim(), consulta: () => iniConsulta2(), proyectos: () => iniProyectos(), mejoras: () => iniMejoras(), correcciones: () => iniCorrecciones(),
   estudiantes: () => cargarEstudiantes(), docentes: () => cargarDocentes(), periodos: () => { renderPeriodos(); cargarDesbloqueos(); cargarAperturas(); },
   optativas: () => cargarOptativas(), inasistencias: () => cargarInasistencias(), cierre: () => cargarCierre(), efb: () => iniEFB(), malla: () => iniMalla(), informes: () => { cargarAnios(); infCurso(); }, seguimiento: () => { cumCortes(); cargarCoord(); }, institucion: () => { cargarInstitucion(); if (S.ses.rol === 'ADMINISTRADOR') cargarRespaldos('rs-inst'); if ($('dp-area-r')) $('dp-area-r').innerHTML = ''; }, planilla: () => initPlanilla()
 };
@@ -2550,9 +2567,9 @@ async function cargarCoord() {
       <div class="flex flex-wrap justify-between gap-2"><div><b>${esc(c.coordinador)}</b> · ${esc(c.texto)}${c.fechaLimite ? ' · fecha límite ' + esc(c.fechaLimite) : ''} · <span class="font-black ${c.entregados === c.docentes.length ? 'text-emerald-700' : 'text-amber-700'}">${c.entregados}/${c.docentes.length} entregadas en el ${c.trimestre}° trimestre</span></div>
         ${r.puedeEditar ? `<button onclick="quitarCoord('${esc(c.id)}')" class="btn btn-sec py-0.5">Quitar</button>` : ''}</div>
       ${r.puedeEditar ? `<div class="flex flex-wrap items-end gap-1 text-[10px] mt-1">${[0, 1, 2].map(k => `<label>${k + 1}° T <input type="date" id="cf-${esc(c.id)}-${k}" class="inp py-0.5" style="width:auto" value="${esc(c.fechas[k] || '')}"></label>`).join('')}<button onclick="fechasCoord('${esc(c.id)}')" class="btn btn-ok py-0.5">💾 Fechas límite</button></div>` : ''}
-      <table class="w-full planilla text-[11px] mt-1"><thead class="bg-slate-50"><tr><th class="text-left">Docente</th><th class="text-left">Asignaturas / cursos</th><th>Estado</th><th class="text-left">Archivos</th></tr></thead><tbody>
-      ${c.docentes.map(d => `<tr><td style="text-align:left">${esc(d.nombre)}</td><td style="text-align:left">${d.clases.map(esc).join('<br>')}</td><td>${d.entregado ? '✅ Entregada' : '⏳ Pendiente'}</td>
-        <td style="text-align:left">${archivosPlanif(d.entregas, c.trimestre)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-slate-400">Ningún docente coincide con el área / subnivel.</td></tr>'}</tbody></table></div>`).join('')
+      <table class="w-full planilla text-[11px] mt-1"><thead class="bg-slate-50"><tr><th class="text-left">Docente</th><th class="text-left" colspan="2">Asignatura y año · archivo · revisión</th><th>Subidas</th></tr></thead><tbody>
+      ${c.docentes.map(d => `<tr><td style="text-align:left;vertical-align:top">${esc(d.nombre)}</td><td style="text-align:left" colspan="2">${unidadesPlan(d, c.trimestre)}</td>
+        <td class="font-black ${d.entregado ? 'text-emerald-700' : 'text-amber-700'}">${d.subidas}/${d.unidades.length}</td></tr>`).join('') || '<tr><td colspan="4" class="text-slate-400">Ningún docente coincide con el área / subnivel.</td></tr>'}</tbody></table></div>`).join('')
       : '<p class="text-slate-400">Aún no hay coordinadores asignados.</p>');
     // v4.27.2: clases que no caen en ninguna coordinación
     const sc = r.sinCoordinador || [];
@@ -2573,6 +2590,15 @@ async function guardarCoord() {
   await run(async () => { const r = await apiT('apiGuardarCoordinador', x); toast(r.mensaje, 'ok'); cargarCoord(); });
 }
 async function fechasCoord(id) { await run(async () => { const r = await apiT('apiFechasCoordinador', id, [0, 1, 2].map(k => $('cf-' + id + '-' + k).value)); toast(r.mensaje, 'ok'); cargarCoord(); }); }
+const REV_TXT = { P: ['⏳ Por revisar', 'text-amber-700'], A: ['✅ Aprobada', 'text-emerald-700'], O: ['↩️ Con observaciones', 'text-red-700'], S: ['— Sin subir', 'text-slate-400'], '': ['⏳ Pendiente', 'text-amber-700'] };
+const revBadge = (k, obs) => `<span class="font-bold ${REV_TXT[k || ''][1]}">${REV_TXT[k || ''][0]}</span>${obs ? `<div class="text-[10px] text-red-800">${esc(obs)}</div>` : ''}`;
+/** v4.34: filas por asignatura y año de un docente (estado de revisión de la última versión). */
+function unidadesPlan(d, T, subir) {
+  const lk = e => `<a href="javascript:void(0)" onclick="verPlanif('${esc(e.id)}')" class="text-sky-700 underline">${esc(e.archivo)}</a>`;
+  return `<table class="w-full text-[10.5px]">${d.unidades.map((u, ui) => `<tr class="border-b last:border-0"><td style="text-align:left" class="font-semibold">${esc(u.texto)}</td>
+    <td style="text-align:left">${u.archivos.length ? u.archivos.map((e, n) => (n < u.archivos.length - 1 ? '<span class="text-slate-400 line-through">' + lk(e) + '</span>' : lk(e))).join('<br>') : ''}</td>
+    <td>${u.archivos.length ? revBadge(u.estado, u.estado === 'O' ? u.ultima.obs : '') : revBadge('')}</td>${subir ? subir(u, ui) : ''}</tr>`).join('')}</table>`;
+}
 /** v4.31: archivos de un docente – primero los del trimestre elegido; los demás (otros trimestres y «General») en gris. */
 function archivosPlanif(es, T) {
   const lk = e => `<a href="javascript:void(0)" onclick="verPlanif('${esc(e.id)}')" class="text-sky-700 underline">${esc(e.archivo)}</a> <small>(${esc(e.fecha)})</small>`;
@@ -2600,12 +2626,59 @@ async function cargarPlanif() {
     const l = S.misCoord = await apiT('apiMisCoordinaciones', S.pfTrim || '');
     const T = S.pfTrim = l.length ? l[0].trimestre : (S.pfTrim || 1);
     $('pf-area').innerHTML = (l.length ? `<div class="card flex flex-wrap items-center gap-2"><label class="lbl m-0">Trimestre de la planificación</label><select id="pf-trim" class="inp" style="width:auto" onchange="S.pfTrim=Number(this.value);cargarPlanif()">${[1, 2, 3].map(t => `<option value="${t}" ${t === T ? 'selected' : ''}>${t}° trimestre</option>`).join('')}</select><span class="text-[11px] text-slate-500">Los archivos se guardan en la subcarpeta del trimestre.</span></div>` : '') + (l.length ? l.map((c, ci) => `<div class="card space-y-2"><div class="font-black text-xs">📂 ${esc(c.texto)}${c.fechaLimite ? ' · fecha límite ' + esc(c.fechaLimite) : ''} · <span class="${c.entregados === c.docentes.length ? 'text-emerald-700' : 'text-amber-700'}">${c.entregados}/${c.docentes.length} docentes con planificación del ${c.trimestre}° trimestre</span></div>
-      <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-orange-50"><tr><th class="text-left">Docente</th><th class="text-left">Asignaturas / cursos</th><th class="text-left">Archivos subidos</th><th>Subir</th></tr></thead><tbody>
-      ${c.docentes.map((d, di) => `<tr><td style="text-align:left" class="font-semibold">${esc(d.nombre)}</td><td style="text-align:left">${d.clases.map(esc).join('<br>')}</td>
-        <td style="text-align:left">${archivosPlanif(d.entregas, c.trimestre)}</td>
-        <td><input type="file" id="pf-f-${ci}-${di}" class="text-[10px] max-w-[180px]"><button onclick="subirPlanif(${ci},${di})" class="btn btn-warn py-0.5 mt-1">📤 Subir (${c.trimestre}° T)</button></td></tr>`).join('') || '<tr><td colspan="4" class="text-slate-400">Ningún docente coincide con su área / subnivel.</td></tr>'}</tbody></table></div></div>`).join('')
+      <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-orange-50"><tr><th class="text-left">Docente</th><th class="text-left">Asignatura y año · archivo · revisión · subir (${c.trimestre}° T)</th><th>Avance</th></tr></thead><tbody>
+      ${c.docentes.map((d, di) => `<tr><td style="text-align:left;vertical-align:top" class="font-semibold">${esc(d.nombre)}</td>
+        <td style="text-align:left">${unidadesPlan(d, c.trimestre, (u, ui) => `<td class="whitespace-nowrap"><input type="file" id="pf-f-${ci}-${di}-${ui}" class="text-[10px] max-w-[170px]"><button onclick="subirPlanif(${ci},${di},${ui})" class="btn btn-warn py-0.5">📤</button></td>`)}
+          ${d.entregas.some(e => e.trimestre !== c.trimestre || e.key === '||') ? `<details class="text-[10px] text-slate-500"><summary class="cursor-pointer">Otros archivos</summary>${d.entregas.filter(e => e.trimestre !== c.trimestre || e.key === '||').map(e => (e.trimestre ? e.trimestre + '° T' : 'General') + (e.asignatura ? ' · ' + esc(e.asignatura + ' ' + e.grado) : '') + ': <a href="javascript:void(0)" onclick="verPlanif(\'' + esc(e.id) + '\')" class="text-sky-700 underline">' + esc(e.archivo) + '</a>').join('<br>')}</details>` : ''}</td>
+        <td class="font-black ${d.entregado ? 'text-emerald-700' : 'text-amber-700'}">${d.subidas}/${d.unidades.length}</td></tr>`).join('') || '<tr><td colspan="3" class="text-slate-400">Ningún docente coincide con su área / subnivel.</td></tr>'}</tbody></table></div></div>`).join('')
       : '<div class="card text-xs text-slate-500">No tiene coordinaciones asignadas.</div>');
   });
+}
+async function cargarRevPlan(cambioTrim) {
+  await run(async () => {
+    const jf = (S.cat.jornadaFija || ''), j = jf || ($('rv-jor').value || 'Ambas');
+    $('rv-jor-w').classList.toggle('hidden', !!jf);
+    const r = S.rv = await apiT('apiRevisionPlan', { jornada: j, trimestre: cambioTrim || S.rvT ? $('rv-trim').value : '' });
+    S.rvT = true; $('rv-trim').value = String(r.trimestre);
+    pintarRevPlan();
+  });
+}
+function pintarRevPlan() {
+  const r = S.rv; if (!r) return;
+  const e = $('rv-est').value, l = r.filas.map((x, i) => [x, i]).filter(([x]) => !e || x.estado === e);
+  $('rv-res').innerHTML = `<b>${r.trimestre}° trimestre · ${esc(r.jornada)}:</b> ✅ ${r.resumen.aprobadas} aprobadas · ⏳ ${r.resumen.porRevisar} por revisar · ↩️ ${r.resumen.observadas} con observaciones · — ${r.resumen.sinSubir} sin subir (de ${r.resumen.total})` +
+    `<br><span class="text-slate-500">Checklist: ${r.conf.criterios.length ? r.conf.criterios.map(esc).join(' · ') : 'no activado'} · Observaciones: ${r.conf.observaciones ? 'habilitadas' : 'no habilitadas'} (lo define el Administrador).</span>`;
+  $('rv-area').innerHTML = l.length ? `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-slate-100"><tr><th class="text-left">Área / coordinación</th><th class="text-left">Docente</th><th class="text-left">Asignatura y año</th><th class="text-left">Archivo</th><th>Estado</th><th></th></tr></thead><tbody>
+    ${l.map(([x, i]) => `<tr><td class="text-left">${esc(x.area)}</td><td class="text-left">${esc(x.docente)}</td><td class="text-left font-semibold">${esc(x.unidad)}</td>
+      <td class="text-left">${x.ultima ? `<a href="javascript:void(0)" onclick="verPlanif('${esc(x.ultima.id)}')" class="text-sky-700 underline">${esc(x.ultima.archivo)}</a><div class="text-[9px] text-slate-500">${esc(x.ultima.fecha)}${x.versiones > 1 ? ' · versión ' + x.versiones : ''}</div>` : '—'}</td>
+      <td>${revBadge(x.estado, x.estado === 'O' && x.ultima ? x.ultima.obs : '')}${x.ultima && x.ultima.revInfo ? `<div class="text-[9px] text-slate-500">${esc(x.ultima.revInfo)}</div>` : ''}</td>
+      <td>${x.ultima ? `<button onclick="abrirRevPlan(${i})" class="btn btn-ok py-0.5">📋 Revisar</button>` : ''}</td></tr><tr id="rv-p-${i}" class="hidden"><td colspan="6"></td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="card text-xs text-slate-500">No hay planificaciones con ese filtro.</div>';
+}
+function abrirRevPlan(i) {
+  const r = S.rv, x = r.filas[i], u = x.ultima, tr = $('rv-p-' + i);
+  if (!tr.classList.contains('hidden')) return tr.classList.add('hidden');
+  tr.classList.remove('hidden');
+  tr.firstElementChild.innerHTML = `<div class="bg-violet-50 border border-violet-200 rounded-xl p-2 space-y-2 text-left text-xs">
+    <div><b>${esc(x.docente)}</b> · ${esc(x.unidad)} · <a href="javascript:void(0)" onclick="verPlanif('${esc(u.id)}')" class="text-sky-700 underline font-bold">👁️ Ver planificación</a></div>
+    ${r.conf.criterios.length ? `<div class="flex flex-wrap gap-3">${r.conf.criterios.map((c, k) => `<label class="flex items-center gap-1"><input type="checkbox" class="rv-c-${i}" ${u.checks.charAt(k) === '1' ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div>` : ''}
+    ${r.conf.observaciones ? `<textarea id="rv-o-${i}" class="inp" rows="2" placeholder="Observaciones (qué debe corregir)">${esc(u.obs || '')}</textarea>` : ''}
+    <div class="flex gap-2"><button onclick="guardarRevPlan(${i},'A')" class="btn btn-ok py-1">✅ Aprobar</button>${r.conf.observaciones ? `<button onclick="guardarRevPlan(${i},'O')" class="btn btn-warn py-1">↩️ Guardar con observaciones</button>` : ''}</div></div>`;
+}
+async function guardarRevPlan(i, est) {
+  const x = S.rv.filas[i], ch = [...document.querySelectorAll('.rv-c-' + i)].map(c => c.checked ? '1' : '0').join(''), o = $('rv-o-' + i) ? $('rv-o-' + i).value : '';
+  await run(async () => { const r = await apiT('apiRevisarPlan', x.ultima.id, est, ch, o); toast(r.mensaje, 'ok'); cargarRevPlan(true); });
+}
+async function imprimirRevPlan() {
+  const jf = S.cat.jornadaFija || '', j = jf || ($('rv-jor').value || 'Ambas');
+  await run(async () => mostrarReporte(await apiT('apiReporte', 'planif_rev', { jornada: j, trimestre: Number($('rv-trim').value) })));
+}
+// Administrador: checklist y observaciones de la revisión
+async function cargarConfPlan() {
+  try { const c = await apiT('apiConfPlan'); $('cp-crit').value = c.criterios.join('\n'); $('cp-obs').checked = c.observaciones; } catch (e) { /* nada */ }
+}
+async function guardarConfPlan() {
+  await run(async () => { const r = await apiT('apiGuardarConfPlan', $('cp-crit').value.split('\n').map(x => x.trim()).filter(Boolean), $('cp-obs').checked); toast(r.mensaje, 'ok'); });
 }
 async function cargarPPE() {
   await run(async () => {
@@ -2650,18 +2723,18 @@ async function cargarMisPlanif() {
       <div class="grid sm:grid-cols-3 gap-2">${c.trimestres.map(t => `<div class="border rounded-2xl p-2 ${t.archivos.length ? 'bg-emerald-50 border-emerald-200' : (t.trimestre === c.actual ? 'bg-amber-50 border-amber-200' : 'bg-slate-50')}">
         <div class="font-black text-[11px]">${t.trimestre}° trimestre ${t.trimestre === c.actual ? '<span class="text-sky-700">(en curso)</span>' : ''}</div>
         <div class="text-[10px] text-slate-500">${t.fecha ? 'Fecha límite: ' + esc(t.fecha) : 'Sin fecha límite'}</div>
-        <div class="text-[11px] mt-1">${t.archivos.map(lk).join('<br>') || '<span class="text-amber-700">⏳ Pendiente</span>'}</div></div>`).join('')}</div>
+        <div class="text-[11px] mt-1 space-y-1">${t.unidades.length ? t.unidades.map(u => `<div><b>${esc(u.texto)}</b><br>${u.archivos.length ? u.archivos.slice(-1).map(lk).join('') + ' ' + revBadge(u.estado, u.estado === 'O' ? u.obs : '') : revBadge('')}</div>`).join('') : (t.archivos.map(lk).join('<br>') || '<span class="text-amber-700">⏳ Pendiente</span>')}</div></div>`).join('')}</div>
       ${c.general.length ? `<div class="text-[11px]"><b>Antes de separar por trimestre (General):</b><br>${c.general.map(lk).join('<br>')}</div>` : ''}</div>`).join('')
       : '<div class="card text-xs text-slate-500">Aún no tiene coordinador/a asignado/a para sus clases.</div>')
       + (r.otros.length ? `<div class="card text-[11px]"><b>Otras planificaciones suyas</b> (coordinaciones anteriores):<br>${r.otros.map(a => (a.trimestre ? a.trimestre + '° T: ' : 'General: ') + lk(a)).join('<br>')}</div>` : '');
   });
 }
-async function subirPlanif(ci, di) {
-  const c = S.misCoord[ci], d = c.docentes[di], f = $('pf-f-' + ci + '-' + di).files[0];
+async function subirPlanif(ci, di, ui) {
+  const c = S.misCoord[ci], d = c.docentes[di], u = d.unidades[ui || 0], f = $('pf-f-' + ci + '-' + di + '-' + (ui || 0)).files[0];
   if (!f) return toast('Seleccione el archivo.', 'err');
   if (f.size > 10 * 1024 * 1024) return toast('El archivo supera 10 MB.', 'err');
   const datos = await new Promise((ok, err) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1]); rd.onerror = err; rd.readAsDataURL(f); });
-  await run(async () => { const r = await apiT('apiSubirPlanificacion', c.id, d.id, { nombre: f.name, mime: f.type, datos, trimestre: c.trimestre }); toast(r.mensaje, 'ok'); cargarPlanif(); });
+  await run(async () => { const r = await apiT('apiSubirPlanificacion', c.id, d.id, { nombre: f.name, mime: f.type, datos, trimestre: c.trimestre, unidad: u.key }); toast(r.mensaje, 'ok'); cargarPlanif(); });
 }
 
 // ---- Cronograma escolar (vinculado) ----
@@ -4772,6 +4845,12 @@ function mostrarReporte(r) {
     h = encabezado(r, 'Distributivo docente', 'Jornada ' + F.jornada + ' · Horas = periodos pedagógicos semanales') +
       tabla(['N°', 'Docente', 'Cédula', 'Jornada', 'Tutoría', 'Clases (curso · asignatura)', 'Otras actividades', 'Total horas'], filas) +
       firmas([[r.vicerrector || '', 'Vicerrector/a – Jornada ' + F.jornada, 'ELABORADO'], [r.inst.rectora, 'Rectora', 'APROBADO']]) + norma(r);
+  } else if (r.tipo === 'planif_rev') {
+    const et = { A: 'Aprobada', P: 'Por revisar', O: 'Con observaciones', S: 'Sin subir' };
+    h = encabezado(r, 'Revisión de planificaciones – ' + r.trimestre + '° trimestre', 'Jornada ' + r.jornada) +
+      ficha([['Aprobadas', r.resumen.aprobadas], ['Por revisar', r.resumen.porRevisar], ['Con observaciones', r.resumen.observadas], ['Sin subir', r.resumen.sinSubir], ['Total', r.resumen.total]]) +
+      tabla(['N°', 'Área / coordinación', 'Docente', 'Asignatura y año', 'Estado', 'Revisó', 'Observaciones'], r.filas.map((x, i) => `<tr class="${x.estado === 'O' || x.estado === 'S' ? 'alerta' : ''}"><td class="c">${i + 1}</td><td>${esc(x.area)}</td><td>${esc(x.docente)}</td><td>${esc(x.unidad)}</td><td class="c b">${et[x.estado] || ''}</td><td style="font-size:9px">${esc(x.info)}</td><td style="font-size:9px">${esc(x.obs)}</td></tr>`)) +
+      firmas([[r.vicerrector, 'Vicerrector/a']]);
   } else if (r.tipo === 'ppe') {
     // v4.32: Participación Estudiantil – nota por asistencia
     const datos = ficha([['Jornada', F.jornada], ['Curso', curso], ['Grupo', r.grupo], r.docente ? ['Docente de PPE', r.docente] : null, r.tutor ? ['Docente tutor/a', r.tutor] : null,
@@ -5477,7 +5556,7 @@ const MENU_DIR = [
   ['🎒 Comunidad educativa', '#0369a1', ['estudiantes', 'docentes', 'malla', 'optativas', 'ppe']],
   ['📅 Periodos y control', '#7c3aed', ['periodos', 'cierretrim', 'mejoras', 'correcciones', 'cierre']],
   ['📊 Calificaciones e informes', '#047857', ['@boletas', 'informes', 'consulta', 'proyectos', 'efb']],
-  ['⚠️ Seguimiento', '#b45309', ['seguimiento', 'casos', 'inasistencias']],
+  ['⚠️ Seguimiento', '#b45309', ['seguimiento', 'revplan', 'casos', 'inasistencias']],
   ['🏫 Institución', '#475569', ['institucion']],
   ['📅 Cronograma escolar', '#0e7490', ['crono']]
 ];
