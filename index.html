@@ -1432,7 +1432,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.32.1';
+const VERSION_CLIENTE = '4.33';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2616,13 +2616,14 @@ async function cargarPPE() {
       <div><label class="lbl">Docente</label><select id="pp-doc" class="inp">${docOp(r.jornadaFija || 'Matutina')}</select></div>
       <div><label class="lbl">Curso</label><select id="pp-gra" class="inp">${opts(r.grados)}</select></div>
       <div><label class="lbl">Paralelo(s)</label><div class="flex gap-3 py-2">${r.paralelos.map(p => `<label class="flex items-center gap-1"><input type="checkbox" class="pp-par" value="${p}"> ${p}</label>`).join('')}</div></div>
+      <div><label class="lbl">Campo de acción</label><select id="pp-campo" class="inp"><option value="">— Elija —</option>${opts(r.campos)}</select></div>
       <div><label class="lbl">Día</label><select id="pp-dia" class="inp">${r.dias.map((d, i) => i ? `<option value="${i}">${d}</option>` : '').join('')}</select></div>
       <div><label class="lbl">Hora de inicio</label><input id="pp-hi" type="time" class="inp"></div>
       <div><label class="lbl">Hora de fin</label><input id="pp-hf" type="time" class="inp"></div>
       <div class="flex gap-1"><div class="flex-1"><label class="lbl">Desde (opcional)</label><input id="pp-fi" type="date" class="inp"></div><div class="flex-1"><label class="lbl">Hasta (opcional)</label><input id="pp-ff" type="date" class="inp"></div></div>
       <div class="col-span-2 sm:col-span-4 flex gap-2"><button onclick="guardarPPE()" class="btn btn-ok">💾 Guardar grupo</button><button onclick="cargarPPE()" class="btn btn-sec">Limpiar</button><span class="text-[10px] text-slate-500 self-center">Sin fechas: se usa del inicio del 1° trimestre al cierre del 3°.</span></div>`;
     S.ppeDocOp = docOp;
-    $('pp-area').innerHTML = r.grupos.length ? `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-violet-50"><tr><th class="text-left">Grupo (curso · día · horario)</th><th class="text-left">Docente</th><th>Estudiantes</th><th>Sesiones</th><th>Asistencia registrada</th><th></th></tr></thead><tbody>
+    $('pp-area').innerHTML = r.grupos.length ? `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-violet-50"><tr><th class="text-left">Grupo (curso · día · horario · campo de acción)</th><th class="text-left">Docente</th><th>Estudiantes</th><th>Sesiones</th><th>Asistencia registrada</th><th></th></tr></thead><tbody>
       ${r.grupos.map(g => `<tr><td class="text-left font-semibold">${esc(g.texto)}</td><td class="text-left">${esc(g.docente)}</td><td class="${g.estudiantes ? '' : 'text-red-700 font-black'}">${g.estudiantes || '0 ⚠️ revise la jornada'}</td><td>${g.sesiones}</td><td class="${g.registradas < g.pasadas ? 'text-amber-700 font-bold' : 'text-emerald-700'}">${g.registradas} de ${g.pasadas} realizadas</td>
         <td class="whitespace-nowrap"><button onclick="editarPPE('${esc(g.id)}')" class="btn btn-sec py-0.5">✏️</button> <button onclick="regAsisPPE('${esc(g.id)}','${esc(g.jornada)}')" class="btn btn-sec py-0.5" title="Registro de asistencia">📋</button> ${g.paralelos.map(p => `<button onclick="infPPE('${esc(g.jornada)}','${esc(g.grado)}','${p}')" class="btn btn-ok py-0.5">🙋 ${p}</button>`).join(' ')} <button onclick="quitarPPE('${esc(g.id)}')" class="btn bg-red-50 text-red-700 py-0.5">🗑</button></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="card text-xs text-slate-500">Aún no hay grupos de Participación Estudiantil.</div>';
@@ -2631,12 +2632,12 @@ async function cargarPPE() {
 function editarPPE(id) {
   const g = S.ppeG.grupos.find(x => x.id === id); if (!g) return;
   $('pp-id').value = g.id; $('pp-jor').value = g.jornada; $('pp-doc').innerHTML = S.ppeDocOp(g.jornada); $('pp-doc').value = g.idDocente; $('pp-gra').value = g.grado;
-  document.querySelectorAll('.pp-par').forEach(c => { c.checked = g.paralelos.includes(c.value); }); $('pp-dia').value = g.dia; $('pp-hi').value = g.hIni; $('pp-hf').value = g.hFin; $('pp-fi').value = g.inicio; $('pp-ff').value = g.fin;
+  document.querySelectorAll('.pp-par').forEach(c => { c.checked = g.paralelos.includes(c.value); }); $('pp-dia').value = g.dia; $('pp-hi').value = g.hIni; $('pp-hf').value = g.hFin; $('pp-fi').value = g.inicio; $('pp-ff').value = g.fin; $('pp-campo').value = g.campo || '';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 async function guardarPPE() {
   const x = { id: $('pp-id').value, jornada: $('pp-jor').value, idDocente: $('pp-doc').value, grado: $('pp-gra').value, paralelos: [...document.querySelectorAll('.pp-par:checked')].map(c => c.value),
-    dia: $('pp-dia').value, horaInicio: $('pp-hi').value, horaFin: $('pp-hf').value, fechaInicio: $('pp-fi').value, fechaFin: $('pp-ff').value };
+    campo: $('pp-campo').value, dia: $('pp-dia').value, horaInicio: $('pp-hi').value, horaFin: $('pp-hf').value, fechaInicio: $('pp-fi').value, fechaFin: $('pp-ff').value };
   await run(async () => { const r = await apiT('apiGuardarGrupoPPE', x); toast(r.mensaje, 'ok'); cargarPPE(); });
 }
 async function quitarPPE(id) { if (!confirm('¿Quitar este grupo? La asistencia registrada se conserva.')) return; await run(async () => { const r = await apiT('apiQuitarGrupoPPE', id); toast(r.mensaje, 'ok'); cargarPPE(); }); }
@@ -4882,23 +4883,27 @@ function mostrarReporte(r) {
         ${firmas([[r.inst.rectora, 'Rectora'], [r.tutor, 'Docente tutor/a']])}${norma(r)}</div>`;
     }).join('') || '<p>No hay estudiantes.</p>';
   } else if (r.tipo === 'ficha_inicial') {
+    // v4.33: boleta de Inicial y Preparatoria con el formato institucional (sin los bloques de cortes; esos datos se conservan en el sistema)
     h = r.fichas.map(fi => {
-      // v4.28: ítems del Programa Piloto agrupados por ámbito, con I, II y III
-      const T = Number(F.trimestre), lt = (v, k) => k + 1 > T ? '' : esc(v || '—');
-      const grp = []; (fi.items || []).forEach(it => { const g = grp.find(x => x.a === it.ambito); if (g) g.l.push(it); else grp.push({ a: it.ambito, l: [it] }); });
-      const tItems = grp.length ? `<table><thead><tr><th style="width:20%">Ámbito</th><th>Destreza, competencia o saber desagregado</th><th style="width:7%">I</th><th style="width:7%">II</th><th style="width:7%">III</th></tr></thead><tbody>
-        ${grp.map(g => g.l.map((it, j) => `<tr>${j === 0 ? `<td rowspan="${g.l.length}" class="b c" style="vertical-align:middle">${esc(g.a || 'Sin ámbito')}</td>` : ''}<td>${esc(it.desc)}</td>${it.t.map((v, k) => `<td class="c b">${lt(v, k)}</td>`).join('')}</tr>`).join('')).join('')}
-        ${(fi.aia || []).some(Boolean) ? `<tr><td colspan="2" class="b">Cívica y Acompañamiento Integral en el Aula</td>${fi.aia.map((v, k) => `<td class="c b">${lt(v, k)}</td>`).join('')}</tr>` : ''}</tbody></table>` : '';
-      const bloques = fi.cortes.filter(c => c.items.length || !grp.length).map(c => `<table><thead><tr><th colspan="4" style="text-align:left">${esc(c.nombre)}</th></tr><tr><th style="width:6%">N°</th><th style="width:26%">Ámbito de aprendizaje</th><th>Competencia / destreza trabajada</th><th style="width:22%">Valoración</th></tr></thead><tbody>
-        ${c.items.map((it, n) => `<tr><td class="c">${n + 1}</td><td>${esc(it.ambito || '')}</td><td>${esc(it.desc)}</td><td class="c b">${it.val ? esc(it.val + ' – ' + (bandaL(it.val) || INI_TXT[it.val] || '')) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="c">Sin destrezas registradas.</td></tr>'}
-        <tr><td colspan="3" class="b">Estado general del corte</td><td class="c b">${c.estado ? esc(c.estado + ' – ' + (bandaL(c.estado) || INI_TXT[c.estado] || '')) : '—'}</td></tr>
-        ${c.obs ? `<tr><td colspan="4"><b>Observación:</b> ${esc(c.obs)}</td></tr>` : ''}</tbody></table>`).join('');
-      return `<div class="pagina">${encabezado(r, `Informe cualitativo de desarrollo – ${F.trimestre}° trimestre`, 'Educación Inicial y Preparatoria')}
-        ${ficha([['Estudiante', fi.nombres], ['Cédula', fi.cedula], ['Curso', curso], ['Jornada', F.jornada], ['Docente tutor/a', r.tutor]])}
-        ${tItems}${grp.length ? `<table style="margin-top:4px"><tr><th style="text-align:left">OBSERVACIONES DEL DOCENTE TUTOR/A</th></tr><tr><td style="height:8mm;vertical-align:top">${esc(fi.obsTutor || '')}</td></tr></table>` : ''}${bloques}${fi.trans ? `<table><thead><tr><th colspan="2" style="text-align:left">PROYECTO TRANSDISCIPLINAR${fi.trans.nombre ? ': ' + esc(fi.trans.nombre) : ''}</th></tr></thead><tbody>${(fi.trans.parametros || []).some(x => x.valor)
+      const T = Number(F.trimestre), lt = (v, k) => k + 1 > T ? '' : esc(v || '');
+      const I = r.inst || {}, grad = String(F.grado || '').toUpperCase();
+      const filas = (fi.items || []).map(it => `<tr><td class="b c" style="width:19%;vertical-align:middle;font-size:9px">${esc(String(it.ambito || 'Sin ámbito').toUpperCase())}</td><td style="font-size:9.5px">${esc(it.desc)}</td>${it.t.map((v, k) => `<td class="c b" style="width:6.5%">${lt(v, k)}</td>`).join('')}</tr>`).join('');
+      const tItems = `<table><thead><tr><th rowspan="2" style="width:19%">ÁMBITO</th><th rowspan="2">DESTREZAS</th><th colspan="3">TRIMESTRES</th></tr><tr><th>I</th><th>II</th><th>III</th></tr></thead><tbody>
+        ${filas || `<tr><td colspan="5" class="c" style="padding:8px">Sin destrezas registradas en el ${T}° trimestre.</td></tr>`}</tbody></table>`;
+      const tAIA = `<table style="margin-top:6px"><thead><tr><th style="text-align:left">MATERIA</th><th style="width:15%">TRIMESTRE I</th><th style="width:15%">TRIMESTRE II</th><th style="width:15%">TRIMESTRE III</th></tr></thead><tbody>
+        <tr><td class="b">CÍVICA Y ACOMPAÑAMIENTO INTEGRAL EN EL AULA</td>${[0, 1, 2].map(k => `<td class="c b">${lt((fi.aia || [])[k], k)}</td>`).join('')}</tr></tbody></table>`;
+      const trans = fi.trans ? `<table style="margin-top:6px"><thead><tr><th colspan="2" style="text-align:left">PROYECTO TRANSDISCIPLINAR${fi.trans.nombre ? ': ' + esc(fi.trans.nombre) : ''}</th></tr></thead><tbody>${(fi.trans.parametros || []).some(x => x.valor)
           ? fi.trans.parametros.map(x => `<tr><td style="width:40%" class="b">${esc(x.parametro)}</td><td>${x.valor ? esc(x.valor + ' – ' + (NIVEL_TXT[x.nivel] ? 'Aprendizaje ' + NIVEL_TXT[x.nivel].toLowerCase() : '')) : '—'}</td></tr>`).join('')
-          : `<tr><td style="width:30%" class="b">Valoración</td><td>${fi.trans.valor ? esc(fi.trans.valor + ' – ' + (bandaL(fi.trans.valor) || '')) : '—'}</td></tr>`}${fi.trans.obs ? `<tr><td class="b">Observación</td><td>${esc(fi.trans.obs)}</td></tr>` : ''}</tbody></table>` : ''}<p style="font-size:10px;margin-top:6px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no estudiada en el periodo. Promoción automática (Art. 20).</p>
-        ${firmas([[r.inst.rectora, 'Rectora'], [r.tutor, 'Docente tutor/a']])}${norma(r)}</div>`;
+          : `<tr><td style="width:30%" class="b">Valoración</td><td>${fi.trans.valor ? esc(fi.trans.valor + ' – ' + (bandaL(fi.trans.valor) || '')) : '—'}</td></tr>`}${fi.trans.obs ? `<tr><td class="b">Observación</td><td>${esc(fi.trans.obs)}</td></tr>` : ''}</tbody></table>` : '';
+      return `<div class="pagina"><div class="enc"><img class="logo" src="${LOGO}" alt=""><div class="inst">${esc(String(I.institucion || '').toUpperCase())}</div>
+          <div>AMIE: <b>${esc(I.amie)}</b></div><div>AÑO LECTIVO: ${esc(String(I.regimen || '').toUpperCase())} ${esc(I.periodo || '')}</div>
+          <div class="tit">INFORME DE APRENDIZAJE – ${T}° TRIMESTRE</div>
+          <div style="margin-top:2px"><b>JORNADA:</b> ${esc(String(F.jornada || '').toUpperCase())} &nbsp;&nbsp; <b>GRADO:</b> ${esc(grad)} &nbsp;&nbsp; <b>PARALELO:</b> ${esc(F.paralelo || '')}</div></div>
+        <div style="font-size:11px;margin:4px 0"><b>Nombre Estudiante:</b> ${esc(fi.nombres)} &nbsp;&nbsp; <b>Cédula:</b> ${esc(fi.cedula)}</div>
+        ${tItems}${tAIA}
+        <table style="margin-top:6px"><tr><th style="text-align:left">OBSERVACIONES DEL DOCENTE TUTOR/A</th></tr><tr><td style="height:10mm;vertical-align:top">${esc(fi.obsTutor || '')}</td></tr></table>${trans}
+        <p style="font-size:9px;margin-top:4px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no evaluada en el periodo.</p>
+        ${firmasBase([[I.rectora, 'MÁXIMA AUTORIDAD'], [r.tutor, 'DOCENTE TUTOR/A']])}</div>`;
     }).join('') || '<p>No hay estudiantes.</p>';
   } else if (r.tipo === 'seguimiento') {
     orient = 'landscape';
