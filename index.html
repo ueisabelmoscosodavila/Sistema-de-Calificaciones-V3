@@ -722,6 +722,23 @@
 
     <!-- PERMISOS (v4.17: ADMINISTRADOR) -->
     <div id="tab-permisos" class="tab hidden space-y-4">
+      <div class="card space-y-2"><h3 class="font-black text-sm">🧮 Cálculo de la evaluación formativa (solo Administrador)</h3>
+        <p class="text-[11px] text-slate-500">Se aplica a todos los estudiantes (con o sin alerta), en todas las asignaturas y jornadas. No borra calificaciones: solo cambia cómo se promedian. Elíjalo antes de imprimir las boletas del trimestre.</p>
+        <label class="flex items-start gap-2 text-xs"><input type="radio" name="ca-modo" value="INSUMOS" class="mt-0.5"> <span><b>Promedio de todos los insumos</b> (como ahora). Ej.: corte 1 = 7 · 8 · 9 y corte 2 = 9 · 9 → (7+8+9+9+9) ÷ 5 = 8,40</span></label>
+        <label class="flex items-start gap-2 text-xs"><input type="radio" name="ca-modo" value="CORTES" class="mt-0.5"> <span><b>Promedio de promedios de corte</b>. Ej.: corte 1 = 8,00 y corte 2 = 9,00 → (8,00 + 9,00) ÷ 2 = 8,50</span></label>
+        <div class="text-xs pt-1 border-t space-y-1"><b>Mejora de la sumativa con proyecto (Art. 12-13): se aplica a…</b> <span class="text-[10px] text-slate-500">Vale para las mejoras nuevas; las ya registradas conservan la suya. Ej.: disciplinar 7,50 · conjunta 8,00 · evaluación 9,50</span>
+          <label class="flex items-center gap-2"><input type="radio" name="ca-mej" value="DISCIPLINAR"> la nota disciplinar → (7,50+9,50)/2 = 8,50 → sumativa (8,50+8,00)/2 = <b>8,25</b></label>
+          <label class="flex items-center gap-2"><input type="radio" name="ca-mej" value="CONJUNTA"> la nota conjunta (solo en esa asignatura) → (8,00+9,50)/2 = 8,75 → sumativa (7,50+8,75)/2 = <b>8,12</b></label>
+          <label class="flex items-center gap-2"><input type="radio" name="ca-mej" value="PROMEDIO"> el promedio de las dos → (7,75+9,50)/2 = <b>8,62</b></label></div>
+        <div class="flex flex-wrap items-end gap-2 text-xs pt-1 border-t"><div><label class="lbl">Respaldos semanales a conservar (0 = todos)</label><input id="ca-resp" type="number" min="0" max="200" class="inp" style="width:110px"></div>
+          <span class="text-[10px] text-slate-500 pb-2">Cada viernes, los respaldos más antiguos que pasen de ese número van a la papelera del Drive (recuperables unos 30 días). Las calificaciones no se tocan.</span></div>
+        <button onclick="guardarConfAdmin()" class="btn btn-ok">💾 Guardar</button></div>
+      <div class="card space-y-2"><h3 class="font-black text-sm">🧾 Auditoría del sistema (solo lectura)</h3>
+        <div class="flex flex-wrap gap-2 items-end text-xs"><div><label class="lbl">Desde</label><input id="au-des" type="date" class="inp"></div><div><label class="lbl">Hasta</label><input id="au-has" type="date" class="inp"></div>
+          <div><label class="lbl">Usuario</label><input id="au-us" class="inp" style="width:140px"></div><div><label class="lbl">Acción</label><select id="au-ac" class="inp"><option value="">Todas</option></select></div>
+          <div><label class="lbl">Texto</label><input id="au-tx" class="inp" style="width:160px"></div>
+          <button onclick="cargarAuditoria()" class="btn btn-sec">🔎 Buscar</button><button onclick="imprimirAuditoria()" class="btn btn-sec">🖨️ Imprimir</button></div>
+        <div id="au-area" class="text-[11px]"></div></div>
       <div class="card space-y-2"><h3 class="font-black text-sm">📋 Revisión de planificaciones (Vicerrectorado)</h3>
         <p class="text-[11px] text-slate-500">Criterios del checklist, uno por línea (vacío = sin checklist: solo «Aprobada»). Para aprobar se deben marcar todos.</p>
         <textarea id="cp-crit" class="inp" rows="4" placeholder="Datos informativos completos&#10;Destrezas con criterio de desempeño&#10;Indicadores de evaluación&#10;Adaptaciones curriculares NEE"></textarea>
@@ -1425,7 +1442,7 @@ function equivC(nota, tipo) {
 }
 // Art. 10 num. 4: refuerzo solo en insumos bajos; promedio con la nota inicial, hasta 7,00; nunca baja.
 // Refuerzo del INSUMO formativo: (anterior + nueva) / 2, truncado. Ese valor entra al promedio y a la alerta.
-function efectivoC(f, r) { const P = S.cat.params; if (r === null || !(f < P.notaMin)) return f; return trunc2((f + r) / 2); }
+function efectivoC(f, r) { const P = S.cat.params; if (r === null || !(f < P.notaMin)) return f; return Math.max(f, trunc2((f + r) / 2)); } // v4.35: nunca baja
 // Art. 11: >7 y <9 → mejora directa (hasta 9,00); 0,01–6,99 → mejora con refuerzo (hasta 7,00).
 function tipoMejoraC(s) { const P = S.cat.params; if (s === null || s === '' || s == null) return ''; if (s > P.notaMin && s < P.topeMejDir) return 'DIRECTA'; if (s > 0 && s < P.notaMin) return 'REFUERZO'; return ''; }
 function calcSumC(promF, s, aplica, m) {
@@ -1449,7 +1466,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.34';
+const VERSION_CLIENTE = '4.36';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1605,7 +1622,7 @@ function aplicarLectura() {
 }
 new MutationObserver(() => { clearTimeout(S._lt); S._lt = setTimeout(aplicarLectura, 30); }).observe(document.body, { childList: true, subtree: true });
 const ON_TAB = {
-  permisos: () => { cargarConfPlan(); cargarPermisos(); cargarRespaldos('rs-adm'); iniHistorial(); cargarAdminExtras(); }, crono: () => cargarCrono(), casos: () => iniCasos(), planif: () => cargarPlanif(), misplan: () => cargarMisPlanif(), ppe: () => cargarPPE(), revplan: () => cargarRevPlan(), cierretrim: () => iniCierreTrim(), consulta: () => iniConsulta2(), proyectos: () => iniProyectos(), mejoras: () => iniMejoras(), correcciones: () => iniCorrecciones(),
+  permisos: () => { cargarConfAdmin(); cargarConfPlan(); cargarPermisos(); cargarRespaldos('rs-adm'); iniHistorial(); cargarAdminExtras(); }, crono: () => cargarCrono(), casos: () => iniCasos(), planif: () => cargarPlanif(), misplan: () => cargarMisPlanif(), ppe: () => cargarPPE(), revplan: () => cargarRevPlan(), cierretrim: () => iniCierreTrim(), consulta: () => iniConsulta2(), proyectos: () => iniProyectos(), mejoras: () => iniMejoras(), correcciones: () => iniCorrecciones(),
   estudiantes: () => cargarEstudiantes(), docentes: () => cargarDocentes(), periodos: () => { renderPeriodos(); cargarDesbloqueos(); cargarAperturas(); },
   optativas: () => cargarOptativas(), inasistencias: () => cargarInasistencias(), cierre: () => cargarCierre(), efb: () => iniEFB(), malla: () => iniMalla(), informes: () => { cargarAnios(); infCurso(); }, seguimiento: () => { cumCortes(); cargarCoord(); }, institucion: () => { cargarInstitucion(); if (S.ses.rol === 'ADMINISTRADOR') cargarRespaldos('rs-inst'); if ($('dp-area-r')) $('dp-area-r').innerHTML = ''; }, planilla: () => initPlanilla()
 };
@@ -2167,7 +2184,7 @@ function renderMejorasDoc(l) {
   S.pl.data = { mejoras: l };
   const P = S.cat.params;
   $('pl-area').innerHTML = `<div class="text-[11px] mb-2 bg-sky-50 border border-sky-200 rounded-xl p-2">Mejoras autorizadas por Rectorado o Vicerrectorado. Registre la nota de la evaluación: <b>directa</b> → (inicial + evaluación) / 2, hasta ${f2(P.topeMejDir)}; <b>con refuerzo</b> → (inicial + nueva evaluación) / 2, hasta ${f2(P.topeMejRef)}. Nunca baja de la nota inicial.
-      <br><b>Proyecto interdisciplinario:</b> la mejora se aplica <b>solo a la nota disciplinar</b>: disciplinar mejorada = (disciplinar + evaluación) / 2; la sumativa = (disciplinar mejorada + nota conjunta) / 2, con los mismos topes. La nota conjunta no cambia.</div>
+      <br><b>Proyecto interdisciplinario:</b> en cada mejora se indica a qué nota se aplica (disciplinar, conjunta o el promedio de las dos), con los mismos topes, solo en esta asignatura. Nunca baja.</div>
     <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-slate-100"><tr><th class="text-left">Estudiante</th><th>Curso</th><th class="text-left">Asignatura</th><th>Trim.</th><th>Tipo</th><th>Nota inicial</th><th>Plazo</th><th>Nota de la evaluación</th><th>Resultado</th><th>Estado</th><th></th></tr></thead><tbody>
     ${l.map((m, i) => `<tr class="${m.estado === 'AUTORIZADA' ? 'bg-amber-50' : ''}"><td style="text-align:left" class="font-semibold">${esc(m.estudiante)}</td><td>${esc(m.grado + ' ' + m.paralelo)}<br><small>${esc(m.jornada)}</small></td><td style="text-align:left">${esc(m.asignatura)}</td><td>${esc(m.trimestre)}°</td>
       <td class="text-[10px] font-bold">${m.tipo === 'DIRECTA' ? 'Directa' : 'Con refuerzo'}</td><td>${f2(m.notaInicial)}</td><td class="text-[10px]">${esc(m.limite || '')}</td>
@@ -2180,9 +2197,11 @@ function prevMejora(i) {
   $('mv-n-' + i).classList.toggle('invalida', Number.isNaN(n));
   if (n === null || Number.isNaN(n)) { $('mv-r-' + i).textContent = ''; return; }
   const tope = m.tipo === 'DIRECTA' ? P.topeMejDir : P.topeMejRef;
-  if (m.disc !== '' && m.disc != null && m.conj !== '' && m.conj != null) { // v4.24: proyecto – mejora solo de la disciplinar
-    const dm = Math.max(Number(m.disc), trunc2((Number(m.disc) + n) / 2));
-    $('mv-r-' + i).innerHTML = f2(Math.max(s, Math.min(tope, trunc2((dm + Number(m.conj)) / 2)))) + `<br><small class="text-slate-500 font-normal">disciplinar ${f2(m.disc)} → ${f2(dm)} · conjunta ${f2(m.conj)}</small>`;
+  if (m.disc !== '' && m.disc != null && m.conj !== '' && m.conj != null) { // v4.36: proyecto – la mejora va a la nota que indica el Administrador
+    const d0 = Number(m.disc), c0 = Number(m.conj);
+    if (m.sobre === 'DISCIPLINAR') { const dm = Math.max(d0, trunc2((d0 + n) / 2)); $('mv-r-' + i).innerHTML = f2(Math.max(s, Math.min(tope, trunc2((dm + c0) / 2)))) + `<br><small class="text-slate-500 font-normal">mejora a la disciplinar: ${f2(d0)} → ${f2(dm)} · conjunta ${f2(c0)}</small>`; return; }
+    if (m.sobre === 'CONJUNTA') { const cm = Math.max(c0, trunc2((c0 + n) / 2)); $('mv-r-' + i).innerHTML = f2(Math.max(s, Math.min(tope, trunc2((d0 + cm) / 2)))) + `<br><small class="text-slate-500 font-normal">mejora a la conjunta: ${f2(c0)} → ${f2(cm)} · disciplinar ${f2(d0)}</small>`; return; }
+    $('mv-r-' + i).innerHTML = f2(Math.max(s, Math.min(tope, trunc2((s + n) / 2)))) + `<br><small class="text-slate-500 font-normal">mejora al promedio: (${f2(d0)} + ${f2(c0)}) / 2 = ${f2(s)}</small>`;
     return;
   }
   $('mv-r-' + i).textContent = f2(Math.max(s, Math.min(tope, trunc2((s + n) / 2))));
@@ -2291,6 +2310,7 @@ async function cargarMejorasEst(id) {
     $('mj-est').innerHTML = `<div class="border rounded-2xl p-3 space-y-2 bg-white">
       <div class="font-black text-xs">${esc(e.nombres)} · Cédula ${esc(e.cedula)} · ${esc(e.grado + ' ' + e.paralelo)} · ${esc(e.jornada)}</div>
       <div class="text-[11px]">Mejoras usadas en el año: <b>directas ${r.uso.directas}/${M.dirTot}</b> (máx. ${M.dirAsig} por asignatura) · <b>con refuerzo ${r.uso.refuerzo}/${M.refTot}</b> (máx. ${M.refAsig} por asignatura)</div>
+      <div class="text-[11px] text-sky-800">Si la sumativa es de <b>proyecto</b>, la mejora se aplicará a <b>${esc(r.mejoraSobreTxt || '')}</b> (lo define el Administrador).</div>
       <div class="overflow-x-auto border rounded-xl"><table class="w-full planilla text-[11px]"><thead class="bg-slate-100"><tr><th>Trim.</th><th class="text-left">Asignatura</th><th>Nota inicial</th><th>Tipo</th><th class="text-left">Estado</th><th></th></tr></thead><tbody>
       ${r.filas.map((x, i) => `<tr><td>${x.trimestre}°</td><td style="text-align:left">${esc(x.asignatura)}</td><td class="font-bold">${f2(x.notaInicial)}</td><td>${x.tipo === 'DIRECTA' ? 'Directa' : (x.tipo === 'REFUERZO' ? 'Con refuerzo' : '—')}</td>
         <td style="text-align:left" class="${x.autorizable ? 'text-emerald-700' : 'text-slate-500'}">${x.autorizable ? 'Puede autorizarse (plazo hasta ' + esc(x.limite) + ')' : esc(x.motivo)}</td>
@@ -2672,6 +2692,32 @@ async function guardarRevPlan(i, est) {
 async function imprimirRevPlan() {
   const jf = S.cat.jornadaFija || '', j = jf || ($('rv-jor').value || 'Ambas');
   await run(async () => mostrarReporte(await apiT('apiReporte', 'planif_rev', { jornada: j, trimestre: Number($('rv-trim').value) })));
+}
+// v4.35: Administrador – cálculo formativo, respaldos y auditoría
+async function cargarConfAdmin() {
+  try { const c = S.confAdm = await apiT('apiConfAdmin'); document.querySelectorAll('input[name=ca-modo]').forEach(r => { r.checked = r.value === c.modo; }); $('ca-resp').value = c.respaldos; document.querySelectorAll('input[name=ca-mej]').forEach(r => { r.checked = r.value === c.mejoraSobre; }); } catch (e) { /* nada */ }
+}
+async function guardarConfAdmin() {
+  const m = (document.querySelector('input[name=ca-modo]:checked') || {}).value, n = $('ca-resp').value;
+  if (S.confAdm && m && m !== S.confAdm.modo && !confirm('¿Cambiar el cálculo de la evaluación formativa a «' + (m === 'CORTES' ? 'promedio de promedios de corte' : 'promedio de todos los insumos') + '»? Se recalculan las notas trimestrales de todos los estudiantes (no se borra ninguna calificación).')) return;
+  const ms = (document.querySelector('input[name=ca-mej]:checked') || {}).value;
+  await run(async () => { const r = await apiT('apiGuardarConfAdmin', { modo: m, respaldos: n, mejoraSobre: ms }); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
+}
+async function cargarAuditoria() {
+  await run(async () => {
+    const f = { desde: $('au-des').value, hasta: $('au-has').value, usuario: $('au-us').value, accion: $('au-ac').value, texto: $('au-tx').value };
+    const r = S.aud = await apiT('apiAuditoria', f); S.audF = f;
+    const sel = $('au-ac'), v = sel.value; sel.innerHTML = '<option value="">Todas</option>' + r.acciones.map(a => `<option ${a === v ? 'selected' : ''}>${esc(a)}</option>`).join('');
+    $('au-area').innerHTML = `<div class="mb-1 text-slate-500">${r.total} registro(s)${r.total > r.limite ? ' · se muestran los ' + r.limite + ' más recientes: use los filtros' : ''}</div>` +
+      (r.filas.length ? `<div class="overflow-x-auto border rounded-xl max-h-[60vh]"><table class="w-full planilla text-[10.5px]"><thead class="bg-slate-100 sticky top-0"><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th class="text-left">Detalle</th></tr></thead><tbody>${r.filas.map(x => `<tr><td class="whitespace-nowrap">${esc(x.fecha)}</td><td>${esc(x.usuario)}</td><td class="font-semibold">${esc(x.accion)}</td><td class="text-left">${esc(x.detalle)}</td></tr>`).join('')}</tbody></table></div>` : '');
+  });
+}
+function imprimirAuditoria() {
+  const r = S.aud, f = S.audF || {}; if (!r) return toast('Primero pulse 🔎 Buscar.', 'err');
+  const filtro = [f.desde ? 'desde ' + f.desde : '', f.hasta ? 'hasta ' + f.hasta : '', f.usuario ? 'usuario: ' + f.usuario : '', f.accion ? 'acción: ' + f.accion : '', f.texto ? 'texto: ' + f.texto : ''].filter(Boolean).join(' · ') || 'todos los registros';
+  mostrarReporte({ tipo: 'html', titulo: 'Auditoría del sistema', sub: 'Filtro: ' + filtro + ' · ' + r.filas.length + ' registro(s)', inst: S.cat.inst, params: S.cat.params, emitido: S.cat.hoy, emisor: S.ses.nombre, filtros: {},
+    html: `<table><thead><tr><th>N°</th><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead><tbody>${r.filas.map((x, i) => `<tr><td class="c">${i + 1}</td><td style="white-space:nowrap">${esc(x.fecha)}</td><td>${esc(x.usuario)}</td><td>${esc(x.accion)}</td><td style="font-size:9px">${esc(x.detalle)}</td></tr>`).join('')}</tbody></table>`,
+    firmas: [[S.ses.nombre, 'Administrador del sistema']] });
 }
 // Administrador: checklist y observaciones de la revisión
 async function cargarConfPlan() {
@@ -5388,7 +5434,7 @@ function renderItems(d) {
   if (S.it.idx >= d.estudiantes.length) S.it.idx = 0;
   const mios = d.items.filter(x => x.mio), otros = d.items.filter(x => !x.mio);
   $('pl-area').innerHTML = `
-    <div class="text-[11px] mb-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2">🧩 <b>${esc(d.asignatura)}</b> · ${d.trimestre}° trimestre · Programa Piloto CNC: cada ítem tiene su <b>ámbito</b> y la <b>destreza, competencia o saber desagregado</b> con su código. Se califica por estudiante: A+ … E- o <b>NE</b> (no evaluado). Solo usted modifica sus ítems y sus calificaciones.</div>
+    <div class="text-[11px] mb-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2">🧩 <b>${esc(d.asignatura)}</b> · ${d.trimestre}° trimestre · Programa Piloto CNC: cada ítem tiene su <b>ámbito</b> y la <b>destreza, competencia, saber o indicador</b> con su código. Se califica por estudiante: A+ … E- o <b>NE</b> (no evaluado). Solo usted modifica sus ítems y sus calificaciones.</div>
     <div class="flex flex-wrap gap-2 items-center mb-2">
       <button onclick="S.it.cat=!S.it.cat;pintarCatItems()" class="btn btn-sec">📚 Mis ítems (${mios.filter(x => x.estado !== 'INACTIVO').length})</button>
       ${d.copiarDe.length ? `<select id="it-cpar" class="inp" style="width:auto;min-width:70px">${d.copiarDe.map(p => `<option>${esc(p)}</option>`).join('')}</select><button onclick="copiarItems()" class="btn btn-sec">📋 Copiar mis ítems de ese paralelo</button>` : ''}
@@ -5410,8 +5456,8 @@ function pintarCatItems() {
   el.innerHTML = `<div class="border border-emerald-200 rounded-2xl p-3 mb-3 bg-white space-y-2">
       <div class="flex justify-between items-center flex-wrap gap-2"><b class="text-xs">📚 Mis ítems de ${esc(d.asignatura)} · ${esc(S.pl.ctx.grado + ' ' + S.pl.ctx.paralelo)}</b>
         <div class="flex gap-2"><button onclick="agregarItem()" class="btn btn-sec py-1">➕ Agregar ítem</button><button onclick="guardarCatItems()" class="btn btn-ok py-1">💾 Guardar ítems</button></div></div>
-      <p class="text-[10px] text-slate-500">Escriba el código junto con la destreza, competencia o saber desagregado. Los ítems valen para los tres trimestres del año; un ítem que ya tiene calificaciones no se borra: queda inactivo.</p>
-      <div class="overflow-x-auto"><table class="w-full planilla text-[11px]"><thead><tr><th>N°</th><th class="min-w-[170px]">Ámbito</th><th class="min-w-[320px]">Destreza, competencia o saber desagregado (con su código)</th><th>Estado</th><th></th></tr></thead>
+      <p class="text-[10px] text-slate-500">Escriba el código junto con la destreza, competencia, saber o indicador. Los ítems valen para los tres trimestres del año; un ítem que ya tiene calificaciones no se borra: queda inactivo.</p>
+      <div class="overflow-x-auto"><table class="w-full planilla text-[11px]"><thead><tr><th>N°</th><th class="min-w-[170px]">Ámbito</th><th class="min-w-[320px]">Destreza, competencia, saber o indicador (con su código)</th><th>Estado</th><th></th></tr></thead>
       <tbody id="it-cat-body">${mios.map(fila).join('')}</tbody></table></div>
       ${otros.length ? `<details><summary class="text-[11px] cursor-pointer">Ítems de otros docentes en ${esc(d.asignatura)} (${otros.length}, solo lectura)</summary><ul class="text-[11px] list-disc pl-5">${otros.map(x => `<li>${esc(x.ambito)} – ${esc(x.descripcion)} <i class="text-slate-500">(${esc(x.docente)})</i></li>`).join('')}</ul></details>` : ''}
     </div>`;
@@ -5476,7 +5522,7 @@ function pintarEstItems() {
       <div class="font-black text-sm">${nomEst(e)}</div>
       ${(al => al ? `<div class="text-[11px] rounded-xl p-2 border ${al.alerta ? 'bg-red-50 border-red-300 text-red-800 font-bold' : 'bg-slate-50 border-slate-200 text-slate-600'}">${al.alerta ? '⚠️ Alerta temprana: ' : 'Sin alerta: '}${esc(al.txt)} (la alerta se activa desde el ${d.alertaPct}%)</div>` : (d.esPrep ? `<div class="text-[10px] text-slate-500">Alerta temprana (Preparatoria): se activa cuando el ${d.alertaPct}% o más de los indicadores evaluados están entre E- y C+. NE no cuenta.</div>` : ''))(alertaItemsCli(e))}
       ${bloq ? '<div class="text-[11px] bg-slate-100 border rounded-xl p-2">🔒 Hay calificaciones registradas por otro docente: no se pueden modificar.</div>' : ''}
-      <div class="overflow-x-auto"><table class="w-full planilla"><thead><tr><th class="w-40">Ámbito</th><th style="text-align:left">Destreza, competencia o saber desagregado</th>${ROMANO.map((r, i) => `<th class="w-20 ${i + 1 === t ? 'bg-emerald-100' : ''}">${r}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
+      <div class="overflow-x-auto"><table class="w-full planilla"><thead><tr><th class="w-40">Ámbito</th><th style="text-align:left">Destreza, competencia, saber o indicador</th>${ROMANO.map((r, i) => `<th class="w-20 ${i + 1 === t ? 'bg-emerald-100' : ''}">${r}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
       <div><label class="lbl">Observación del ${t}° trimestre (logros y avances)</label><input id="it-obs" class="inp" maxlength="1500" value="${esc(e.trimestres[t - 1].obs || '')}" ${ed ? '' : 'disabled'}></div>
     </div>`;
   $('pl-acciones').innerHTML = ed ? `<button onclick="guardarItemsEst(false)" class="btn btn-ok">💾 Guardar</button> <button onclick="guardarItemsEst(true)" class="btn btn-primary">💾 Guardar y siguiente ▶</button>` : '';
