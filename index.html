@@ -334,7 +334,7 @@
           <div class="flex flex-wrap gap-1 items-center">
             <button onclick="crVista('mes')" id="cr-b-mes" class="btn btn-sec py-1">Mes</button><button onclick="crVista('tri')" id="cr-b-tri" class="btn btn-sec py-1">Trimestre</button><button onclick="crVista('sem')" id="cr-b-sem" class="btn btn-sec py-1">Semana</button>
             <button onclick="crMover(-1)" class="btn btn-sec py-1">◀</button><button onclick="crHoy()" class="btn btn-sec py-1">Hoy</button><button onclick="crMover(1)" class="btn btn-sec py-1">▶</button>
-            <select id="cr-area" class="inp w-auto py-1" onchange="crPintar()"><option value="">Todas las áreas</option></select>
+            <select id="cr-area" class="inp w-auto py-1 hidden" onchange="crPintar()"><option value="">Todas las áreas</option></select>
             <select id="cr-per" class="inp w-auto py-1 hidden" onchange="crPintar()"></select>
             <button onclick="crImprimir()" class="btn btn-sec py-1">🖨️</button><button onclick="crExcel()" class="btn btn-ok py-1">⬇️ Excel</button>
             <button onclick="crCorreo()" id="cr-b-mail" class="btn btn-warn py-1 hidden">✉️ Enviar por correo</button>
@@ -407,6 +407,7 @@
       <div class="card space-y-2"><h3 class="font-black text-sm">📋 Revisión de planificaciones</h3>
         <p class="text-[11px] text-slate-500">El coordinador sube cada planificación por asignatura y año (ya revisada por él). Vicerrectorado la abre aquí y la aprueba o registra observaciones; el coordinador y el docente ven el resultado.</p>
         <div class="flex flex-wrap gap-2 items-end text-xs"><div id="rv-jor-w"><label class="lbl">Jornada</label><select id="rv-jor" class="inp" onchange="cargarRevPlan()">${'<option>Matutina</option><option>Vespertina</option><option value="Ambas">Ambas</option>'}</select></div>
+          <div><label class="lbl">Planificaciones de</label><select id="rv-tipo" class="inp" onchange="cargarRevPlan(true)"><option value="">📤 Docentes (suben los coordinadores)</option><option value="PROY">🧩 Proyectos interdisciplinarios</option><option value="REF">📑 Refuerzo de alertas tempranas</option></select></div>
           <div><label class="lbl">Trimestre</label><select id="rv-trim" class="inp" onchange="cargarRevPlan(true)"><option value="1">1° trimestre</option><option value="2">2° trimestre</option><option value="3">3° trimestre</option></select></div>
           <div><label class="lbl">Estado</label><select id="rv-est" class="inp" onchange="pintarRevPlan()"><option value="">Todos</option><option value="P">⏳ Por revisar</option><option value="O">↩️ Con observaciones</option><option value="A">✅ Aprobadas</option><option value="S">— Sin subir</option></select></div>
           <button onclick="imprimirRevPlan()" class="btn btn-sec">🖨️ Informe</button></div>
@@ -510,6 +511,7 @@
           <div><label class="lbl">Área</label><select id="cs-are" class="inp"><option value="">Todas</option><option>Lengua y Literatura</option><option>Matemática</option><option>Ciencias Naturales</option><option>Ciencias Sociales</option><option>Lengua Extranjera</option><option>Educación Cultural y Artística</option><option>Educación Física</option><option>Módulo interdisciplinar</option><option>Optativas</option><option>Inicial y Preparatoria</option></select></div>
           <div class="col-span-2 sm:col-span-1"><label class="lbl">Comisión</label><select id="cs-com" class="inp"></select></div>
           <div><label class="lbl">Tutoría</label><select id="cs-tut" class="inp"><option value="">Todos</option><option value="SI">Solo tutores</option><option value="NO">Solo no tutores</option></select></div>
+          <div><label class="lbl">Coordinación</label><select id="cs-coo" class="inp"><option value="">Todos</option><option value="SI">Solo coordinadores</option><option value="NO">Sin coordinación</option></select></div>
           <button onclick="consultarDocentes()" class="btn btn-primary">🔎 Buscar</button>
           <div class="flex gap-1"><button onclick="consultarDocentes('imprimir')" class="btn btn-sec">🖨️</button><button onclick="consultarDocentes('excel')" class="btn btn-ok">⬇️ Excel</button></div>
         </div>
@@ -602,11 +604,12 @@
           <div><label class="lbl">Paralelo</label><select id="cum-par" class="inp"></select></div>
           <div><label class="lbl">Trimestre</label><select id="cum-trim" class="inp" onchange="cumCortes()"></select></div>
           <div><label class="lbl">Medir</label><select id="cum-modo" class="inp" onchange="cumCortes()"><option value="CORTE">Insumos de un corte</option><option value="TRIMESTRE">Trimestre completo (cortes + sumativa/proyecto + refuerzos)</option></select></div>
-          <div><label class="lbl">Ver</label><select id="cum-ver" class="inp" onchange="cumCortes()"><option value="CALIF">📋 Calificaciones</option><option value="PLANIF">📤 Planificaciones</option></select></div>
+          <div><label class="lbl">Ver</label><select id="cum-ver" class="inp" onchange="cumCortes()"><option value="CALIF">📋 Calificaciones</option><option value="PLANIF">📤 Planificaciones</option><option value="PROY">🧩 Planificación de proyectos</option><option value="REF">📑 Planificación del refuerzo (alertas)</option></select></div>
           <div><label class="lbl">Docente</label><select id="cum-doc" class="inp"><option value="">Todos</option></select></div>
           <div class="col-span-2" id="cum-corte-w"><label class="lbl">Corte</label><select id="cum-corte" class="inp"><option value="1">Corte N° 1</option><option value="2">Corte N° 2</option><option value="3">Corte N° 3</option></select></div>
         </div>
         <button onclick="genCumplimiento()" class="btn btn-primary w-full">Generar informe de cumplimiento</button>
+        <div id="cum-not" class="text-xs"></div>
       </div>
       <div class="card space-y-2 lg:col-span-2">
         <div class="flex flex-wrap justify-between items-center gap-2"><div><h3 class="font-black text-sm">✉️ Pendientes de los docentes (calificaciones y planificaciones)</h3>
@@ -629,6 +632,7 @@
           <button onclick="guardarCoord()" class="btn btn-ok">💾 Asignar</button>
         </div>
         <p class="text-[10px] text-slate-500">Prioridad: <b>asignatura elegida</b> (p. ej. una optativa) → <b>área</b> → subnivel. Cada clase va al coordinador más específico (en ese subnivel y jornada). Hasta 7° lo que no tiene coordinador de área (p. ej. Acompañamiento Integral) va al coordinador del subnivel. Desde 8° solo hay coordinadores de área.</p>
+        <div id="co-carp" class="text-xs"></div>
         <div id="co-area" class="text-xs"></div>
         <div id="co-sin" class="text-xs"></div>
       </div>
@@ -685,6 +689,8 @@
           <div class="col-span-2 sm:col-span-3"><label class="lbl">Nombre del proyecto</label><input id="pj-nom" class="inp" placeholder="Ej.: Cuidemos el agua de nuestra comunidad"></div>
           <div class="col-span-2 sm:col-span-6"><label class="lbl">Asignaturas participantes (solo las del año de básica / curso)</label><div id="pj-asig" class="flex flex-wrap gap-x-3 gap-y-1" onchange="pjResp()"></div></div>
           <div class="col-span-2 sm:col-span-3"><label class="lbl">Ingresa la nota conjunta (50 %)</label><select id="pj-resp" class="inp"><option value="TUTOR">Tutor/a del curso</option></select></div>
+          <div class="col-span-2 sm:col-span-2"><label class="lbl">📤 Sube la planificación del proyecto</label><select id="pj-rpl" class="inp"><option value="TUTOR">Tutor/a del curso</option></select></div>
+          <div><label class="lbl">Fecha límite de subida</label><input id="pj-fpl" type="date" class="inp"></div>
           <div class="col-span-2 sm:col-span-2 text-[10px] text-slate-600">Nota del proyecto de cada asignatura = (nota disciplinar 50 % + nota conjunta 50 %) → sumativa del trimestre. Los demás docentes ven la nota conjunta, pero no la modifican.</div>
           <button onclick="guardarProyectoDef()" class="btn btn-ok">💾 Guardar proyecto</button>
         </div>
@@ -752,6 +758,10 @@
         <div class="flex flex-wrap items-end gap-2 text-xs pt-1 border-t"><div><label class="lbl">Respaldos semanales a conservar (0 = todos)</label><input id="ca-resp" type="number" min="0" max="200" class="inp" style="width:110px"></div>
           <span class="text-[10px] text-slate-500 pb-2">Cada viernes, los respaldos más antiguos que pasen de ese número van a la papelera del Drive (recuperables unos 30 días). Las calificaciones no se tocan.</span></div>
         <button onclick="guardarConfAdmin()" class="btn btn-ok">💾 Guardar</button></div>
+      <!-- v4.38: opciones que solo ve el Administrador -->
+      <div class="card space-y-2"><h3 class="font-black text-sm">⚙️ Carpetas, comunicados y recordatorios (solo Administrador)</h3>
+        <div id="ca38" class="text-xs space-y-2"><p class="text-slate-400">Cargando…</p></div>
+        <button onclick="guardarConfAdmin38()" class="btn btn-ok">💾 Guardar estas opciones</button></div>
       <div class="card space-y-2"><h3 class="font-black text-sm">🧾 Auditoría del sistema (solo lectura)</h3>
         <div class="flex flex-wrap gap-2 items-end text-xs"><div><label class="lbl">Desde</label><input id="au-des" type="date" class="inp"></div><div><label class="lbl">Hasta</label><input id="au-has" type="date" class="inp"></div>
           <div><label class="lbl">Usuario</label><input id="au-us" class="inp" style="width:140px"></div><div><label class="lbl">Acción</label><select id="au-ac" class="inp"><option value="">Todas</option></select></div>
@@ -925,11 +935,24 @@
   </section>
 </div>
 
+<!-- v4.38: RECORDATORIOS DEL CALENDARIO (panel llamativo al ingresar) -->
+<style>
+  @keyframes evtPulso { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, .35); } 50% { transform: scale(1.015); box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); } }
+  .evt-urg { animation: evtPulso 1.6s ease-in-out infinite; }
+</style>
+<div id="m-evt" class="hidden fixed inset-0 bg-slate-900/70 flex items-center justify-center p-4 z-50">
+  <div class="bg-white max-w-2xl w-full rounded-3xl overflow-hidden text-xs max-h-[88vh] shadow-2xl" style="display:flex;flex-direction:column">
+    <div class="px-5 py-4 text-white" style="background:linear-gradient(135deg,#0369a1,#7c3aed)"><div class="text-lg font-black">📅 Recordatorios del calendario</div><div id="evt-sub" class="text-[11px] opacity-90"></div></div>
+    <div id="evt-lista" class="p-4 space-y-2 overflow-y-auto"></div>
+    <div class="p-4 border-t"><button onclick="cerrarEventos()" class="btn btn-primary w-full">Entendido</button></div>
+  </div>
+</div>
+
 <!-- v4.26: PENDIENTES DEL DOCENTE -->
 <div id="m-pend" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
   <div class="bg-white max-w-2xl w-full p-5 rounded-3xl space-y-3 text-xs max-h-[85vh] overflow-y-auto">
     <h3 class="font-black text-sm">📋 Sus pendientes</h3><div id="mp-lista" class="space-y-2"></div>
-    <button onclick="cerrarModal('m-pend')" class="btn btn-primary w-full">Entendido</button>
+    <div class="flex gap-2"><button onclick="cerrarModal('m-pend'); verEventos()" class="btn btn-sec w-1/2">📅 Recordatorios del calendario</button><button onclick="cerrarModal('m-pend')" class="btn btn-primary w-1/2">Entendido</button></div>
   </div>
 </div>
 <!-- v4.26: DESCRIPCIÓN DEL INSUMO -->
@@ -1210,6 +1233,7 @@
       <div><label class="lbl">Estudiante NAP</label><select id="me-nap" class="inp"><option value="NO">NO</option><option value="SI">SÍ</option></select></div>
       <div><label class="lbl">Representante</label><input id="me-repr" class="inp"></div>
       <div><label class="lbl">Teléfono</label><input id="me-tel" class="inp"></div>
+      <div><label class="lbl">Fecha de ingreso a la institución</label><input id="me-fing" type="date" class="inp"></div>
       <div class="sm:col-span-3"><label class="lbl">Observaciones</label><input id="me-obs" class="inp"></div>
     </div>
     <div class="flex gap-2"><button onclick="cerrarModal('m-est')" class="btn bg-slate-100 w-1/2">Cancelar</button>
@@ -1234,6 +1258,7 @@
       <div><label class="lbl">Estado</label><select id="md-est" class="inp"><option>ACTIVO</option><option>INACTIVO</option></select>
         <p class="text-[10px] text-slate-500">Al pasar a INACTIVO se registra la fecha de salida y se respalda todo lo que ingresó.</p></div>
       <div><label class="lbl">Fecha de ingreso a la institución</label><input id="md-fing" type="date" class="inp"></div>
+      <div><label class="lbl">Fecha de ingreso al magisterio</label><input id="md-fmag" type="date" class="inp"></div>
       <div class="col-span-2"><label class="lbl">Áreas (vacío = se toman del distributivo)</label><div id="md-areas" class="flex flex-wrap gap-x-3 gap-y-1 text-[11px]"></div></div>
       <div class="col-span-2"><label class="lbl">Subniveles (vacío = se toman del distributivo)</label><div id="md-subn" class="flex flex-wrap gap-x-3 gap-y-1 text-[11px]"></div></div>
       <div><label class="lbl">Fecha de salida</label><input id="md-fsal" type="date" class="inp" disabled></div>
@@ -1489,7 +1514,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.37';
+const VERSION_CLIENTE = '4.38';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1611,7 +1636,7 @@ function iniciarApp() {
   TAB_FUN.casos = R === 'RECTORA' ? 'CASOS_VER' : (R === 'DOCENTE' ? 'D_CASOS' : 'CASOS'); // v4.27
   tabs = tabs.filter(t => !bloq.includes(TAB_FUN[t[0]]));
   document.body.classList.toggle('sin-reset', R !== 'ADMINISTRADOR' && bloq.includes('RESET_CLAVES')); // v4.26
-  if (R === 'DOCENTE') { $('dm-tit').textContent = 'Ingreso al Sistema de Calificaciones · ' + ((S.cat.inst && S.cat.inst.periodo) ? 'Año lectivo ' + S.cat.inst.periodo : ''); setTimeout(() => { actualizarCampana(); if (!S.pendVisto && ((S.cat.avisos || {}).pendientes || []).length) { S.pendVisto = true; verPendientes(); } }, 400); }
+  if (R === 'DOCENTE') { $('dm-tit').textContent = 'Ingreso al Sistema de Calificaciones · ' + ((S.cat.inst && S.cat.inst.periodo) ? 'Año lectivo ' + S.cat.inst.periodo : ''); setTimeout(() => { actualizarCampana(); if (!S.evtVisto && eventosNuevos().length) { S.evtVisto = true; verEventos(true); return; } if (!S.pendVisto && ((S.cat.avisos || {}).pendientes || []).length) { S.pendVisto = true; verPendientes(); } }, 400); }
   else $('b-pend').classList.add('hidden');
   if (!tabs.length) { alert('El Administrador del sistema bloqueó todas las funciones de su perfil.'); salir(); return; }
   $('nav').innerHTML = tabs.map(t => `<button data-tab="${t[0]}" onclick="irTab('${t[0]}')" class="tabbtn px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap">${t[1]}</button>`).join('');
@@ -1630,7 +1655,7 @@ const TAB_FUN = { notproy: 'INFORMES', revplan: 'PLAN_REVISION', ppe: 'PPE_GRUPO
 const SUB_FUN = { ppea: 'D_PPE', proy: 'D_PROYECTO', trans: 'D_PROYECTO', mej: 'D_MEJORA', form: 'D_FORMATIVA', ref: 'D_REFUERZO', sum: 'D_SUMATIVA', ini: 'D_DESTREZAS', items: 'D_DESTREZAS', obst: 'D_INFORMES', aia: 'D_CUALITATIVA', lec: 'D_CUALITATIVA', opt: 'D_CUALITATIVA', ovp: 'D_CUALITATIVA', asis: 'D_ASISTENCIA', just: 'D_ASISTENCIA', efb: 'D_EFB' };
 const esRect = () => S.ses && S.ses.rol === 'RECTORA';
 // ---- v4.18: "Solo ver" asignado por el Administrador: la pestaña se muestra sin botones de guardar (el servidor también lo impide) ----
-const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE|abrirRevPlan/i;
+const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE|abrirRevPlan|vaciar|notificar|comunicado|subirPlanX|cambiarCarpeta|carpetaPrincipal|bitacoraPPE/i; // v4.38
 function enLectura(tab) { return (S.cat && (S.cat.lectura || []).includes(TAB_FUN[tab])); }
 function aplicarLectura() {
   if (!S.cat || !(S.cat.lectura || []).length) return;
@@ -1757,7 +1782,7 @@ function abrirEstudiante(id) {
   const nee = NEE_OPC.includes(e.nee) || !e.nee ? NEE_OPC : NEE_OPC.concat([e.nee]);
   $('me-nee').innerHTML = opts(nee, e.nee || 'Ninguna');
   $('me-nap').value = e.nap === 'SI' ? 'SI' : 'NO';
-  $('me-repr').value = e.representante || ''; $('me-tel').value = e.telefono || '';
+  $('me-repr').value = e.representante || ''; $('me-tel').value = e.telefono || ''; $('me-fing').value = e.fechaIngreso || '';
   $('me-obs').value = e.observaciones || '';
   abrirModal('m-est');
 }
@@ -1765,7 +1790,7 @@ async function guardarEstudiante() {
   const o = {
     id: $('me-id').value, cedula: $('me-ced').value, nombres: $('me-nom').value, jornada: $('me-jor').value, grado: $('me-gra').value,
     paralelo: $('me-par').value, repetidor: $('me-rep').value, origen: $('me-ori').value, nee: $('me-nee').value, nap: $('me-nap').value,
-    representante: $('me-repr').value, telefono: $('me-tel').value, observaciones: $('me-obs').value
+    representante: $('me-repr').value, telefono: $('me-tel').value, observaciones: $('me-obs').value, fechaIngreso: $('me-fing').value
   };
   await run(async () => { const r = await apiT('apiGuardarEstudiante', o); toast(r.mensaje, 'ok'); cerrarModal('m-est'); });
   cargarEstudiantes();
@@ -1798,6 +1823,7 @@ function campoDeColumna(h) {
   if (/represent/.test(h)) return /cedula/.test(h) ? null : 'representante';
   if (/cedula|identificacion|^ci$|^c i$|documento/.test(h)) return 'cedula';
   if (/observ/.test(h)) return 'observaciones';
+  if (/ingreso|fecha de matricula|matricula/.test(h)) return 'fechaIngreso'; // v4.38
   if (/apellidos? y nombres?|nombres? y apellidos?|estudiante|alumno|nombre completo/.test(h)) return 'nombresCompletos';
   if (/^apellidos?$/.test(h)) return 'apellidos';
   if (/^nombres?$/.test(h)) return 'nombres';
@@ -1833,7 +1859,7 @@ function leerExcel(file) {
         const nom = val(row, 'nombresCompletos') || [val(row, 'apellidos'), val(row, 'nombres')].filter(Boolean).join(' ');
         filas.push({ _fila: i + 1, cedula: val(row, 'cedula'), nombres: nom, jornada: val(row, 'jornada'), grado: val(row, 'grado'),
           paralelo: val(row, 'paralelo'), repetidor: val(row, 'repetidor'), origen: val(row, 'origen'), nee: val(row, 'nee'),
-          nap: val(row, 'nap'), representante: val(row, 'representante'), telefono: val(row, 'telefono'), observaciones: val(row, 'observaciones') });
+          nap: val(row, 'nap'), representante: val(row, 'representante'), telefono: val(row, 'telefono'), observaciones: val(row, 'observaciones'), fechaIngreso: val(row, 'fechaIngreso') });
       }
       if (!filas.length) throw new Error('El archivo no tiene filas de estudiantes debajo de los títulos.');
       S.imp = filas;
@@ -1863,10 +1889,10 @@ async function importarEstudiantes() {
 function descargarPlantilla() {
   if (typeof XLSX === 'undefined') return toast('No se pudo cargar el generador de Excel.', 'err');
   const ws = XLSX.utils.aoa_to_sheet([
-    ['Cédula', 'Apellidos y nombres', 'Jornada', 'Año de básica / curso', 'Paralelo', 'Repetidor', 'Origen', 'NEE', 'NAP', 'Representante', 'Teléfono', 'Observaciones'],
-    ['0104556677', 'Pérez López Ana María', 'Matutina', '5° Básica Media', 'A', 'NO', 'Antiguo', 'Ninguna', 'NO', 'María López', '0991234567', '']
+    ['Cédula', 'Apellidos y nombres', 'Jornada', 'Año de básica / curso', 'Paralelo', 'Repetidor', 'Origen', 'NEE', 'NAP', 'Representante', 'Teléfono', 'Observaciones', 'Fecha de ingreso'],
+    ['0104556677', 'Pérez López Ana María', 'Matutina', '5° Básica Media', 'A', 'NO', 'Antiguo', 'Ninguna', 'NO', 'María López', '0991234567', '', '2026-09-01']
   ]);
-  ws['!cols'] = [12, 32, 11, 22, 9, 10, 16, 30, 6, 24, 12, 24].map(w => ({ wch: w }));
+  ws['!cols'] = [12, 32, 11, 22, 9, 10, 16, 30, 6, 24, 12, 24, 14].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Estudiantes');
   XLSX.writeFile(wb, 'plantilla_estudiantes.xlsx');
 }
@@ -1906,7 +1932,7 @@ function abrirDocente(id) {
   $('md-areas').innerHTML = AREAS_C.map(a => `<label class="flex gap-1 items-center"><input type="checkbox" value="${esc(a)}" ${(d.areasFicha || []).includes(a) ? 'checked' : ''}>${esc(a)}</label>`).join('');
   $('md-subn').innerHTML = SUBN_C.map(a => `<label class="flex gap-1 items-center"><input type="checkbox" value="${esc(a)}" ${(d.subnivelesFicha || []).includes(a) ? 'checked' : ''}>${esc(a)}</label>`).join('');
   $('md-dist').value = String(d.distributivo || '').split(/;\s*/).filter(Boolean).join('\n');
-  $('md-fing').value = d.fechaIngreso || ''; $('md-fsal').value = d.fechaSalida || '';
+  $('md-fing').value = d.fechaIngreso || ''; $('md-fmag').value = d.fechaMagisterio || ''; $('md-fsal').value = d.fechaSalida || '';
   $('md-resp').classList.toggle('hidden', !id); $('md-clave').classList.toggle('hidden', !id);
   $('md-tutinfo').textContent = d.esTutor ? `Tutor/a de ${d.tutorGrado} ${d.tutorParalelo}${d.tutorJornada ? ' (' + d.tutorJornada + ')' : ''}` : '';
   $('md-gra').innerHTML = gradosList().map(g => `<label class="flex gap-1 items-center"><input type="checkbox" value="${esc(g)}" ${d.grados.includes(g) ? 'checked' : ''}>${esc(g)}</label>`).join('');
@@ -1928,7 +1954,7 @@ const marcados = id => [...$(id).querySelectorAll('input:checked')].map(i => i.v
 async function guardarDocente() {
   // v4.14: la ficha guarda solo datos generales; lo académico se asigna en Distributivo
   const g = { id: $('md-id').value, titulo: $('md-tit2').value, nombres: $('md-nom').value, apellidos: $('md-ape').value, correo: $('md-cor').value, cedula: $('md-ced').value,
-    jornada: $('md-jor').value, estado: $('md-est').value, fechaIngreso: $('md-fing').value, soloGenerales: true, areas: marcados('md-areas'), subniveles: marcados('md-subn') };
+    jornada: $('md-jor').value, estado: $('md-est').value, fechaIngreso: $('md-fing').value, fechaMagisterio: $('md-fmag').value, soloGenerales: true, areas: marcados('md-areas'), subniveles: marcados('md-subn') };
   await run(async () => {
     const r = await apiT('apiGuardarDocente', g);
     cerrarModal('m-doc'); toast(r.mensaje + (g.id ? '' : ' Ahora asígnele sus clases en la pestaña Distributivo.'), 'ok');
@@ -1943,7 +1969,7 @@ async function guardarDocenteCompleto() {
     id: $('md-id').value, titulo: $('md-tit2').value, nombres: $('md-nom').value, apellidos: $('md-ape').value, correo: $('md-cor').value, cedula: $('md-ced').value,
     jornada: $('md-jor').value, carga: $('md-car').value, grados: marcados('md-gra'), paralelos: marcados('md-par'), asignaturas: asig,
     esTutor: $('md-tut').value, tutorGrado: $('md-tgra').value, tutorParalelo: $('md-tpar').value, tutorJornada: $('md-tjor').value, optativas: $('md-opt').value, optativasNombres: optn, estado: $('md-est').value,
-    distributivo: $('md-dist').value, fechaIngreso: $('md-fing').value, areas: marcados('md-areas'), subniveles: marcados('md-subn')
+    distributivo: $('md-dist').value, fechaIngreso: $('md-fing').value, fechaMagisterio: $('md-fmag').value, areas: marcados('md-areas'), subniveles: marcados('md-subn')
   };
   await run(async () => {
     const r = await apiT('apiGuardarDocente', o);
@@ -2071,7 +2097,9 @@ async function cargarInstitucion() {
         <input id="dirc-${d.rol}" class="inp font-mono" value="${esc(d.cedula)}" placeholder="Cédula" title="Si esta autoridad también dicta clases, use la MISMA cédula de su ficha de docente: así podrá cambiar entre el rol administrativo y el de docente.">
         <input id="dire-${d.rol}" class="inp" value="${esc(d.correo)}" placeholder="Correo"></div>
       <div class="flex gap-1 justify-end"><button onclick="guardarDirectivo('${d.rol}')" class="btn btn-sec">💾 Guardar</button>
-      <button onclick="resetDirectivo('${d.rol}')" title="Nueva contraseña" class="btn btn-sec reset-clave">🔑 Nueva clave</button></div></div>`).join('');
+      ${d.vacante || d.propio ? '' : `<button onclick="vaciarDirectivo('${d.rol}')" title="Cambio de autoridad: borra nombre, cédula y correo y bloquea el acceso hasta generar una clave nueva" class="btn bg-red-50 text-red-700 border border-red-200">🧹 Vaciar datos</button>`}
+      <button onclick="resetDirectivo('${d.rol}')" title="Nueva contraseña" class="btn btn-sec reset-clave">🔑 Nueva clave</button></div>
+      ${d.vacante ? '<div class="text-[11px] font-bold text-amber-800">🔒 Cargo sin titular: registre el nombre de la nueva persona, guarde y pulse «🔑 Nueva clave» para entregarle su acceso. Mientras tanto, las firmas muestran solo el cargo.</div>' : ''}</div>`).join('');
     $('esc-body').innerHTML = `<table class="tabla"><thead><tr><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Código</th><th>Descripción</th></tr></thead><tbody>
       ${r.escala.map(e => `<tr><td>${esc(e.tipo)}</td><td>${f2(e.desde)}</td><td>${f2(e.hasta)}</td><td class="font-bold">${esc(e.codigo)}</td><td>${esc(e.desc)}</td></tr>`).join('')}</tbody></table>`;
   });
@@ -2139,6 +2167,7 @@ function renderProyecto(d) {
       <div><b>Asignaturas:</b> ${esc(d.proyecto.asignaturas.join(', '))} · <b>Docentes del equipo (${d.totalDocentes}):</b> ${esc(d.participantes.join('; '))}</div>
       <div><b>Nota del proyecto</b> de cada asignatura = (<b class="text-sky-800">nota disciplinar</b> 50 % + <b class="text-violet-800">nota conjunta</b> 50 %)${E ? ' – Elemental: registre números de 0 a 10; se convierten en letra (A+ … E-) y nivel (A alcanzado, P en proceso, I iniciado). En la boleta sale la letra; no cambia la nota del trimestre.' : ` → es la sumativa (${d.params.ps} %) del trimestre. La mejora la autoriza Rectorado o Vicerrectorado.`}</div>
       <div><b>Nota conjunta:</b> la ingresa ${esc(d.resp)}. ${d.esResp ? '<b class="text-emerald-700">Usted la ingresa.</b>' : 'Usted la puede ver, pero no modificarla.'}</div></div>
+    ${d.planif ? planXBox('PROY', d.planif, { clave: d.planif.clave }) : ''}
     <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-slate-100"><tr><th>N°</th><th class="text-left">Estudiante</th>
       ${A.map(a => `<th class="bg-sky-50">${esc(a)}<br><small>nota disciplinar → nota del proyecto</small></th>`).join('')}<th class="bg-violet-50">Nota conjunta<br><small>${d.esResp ? '(usted la ingresa)' : '(solo lectura)'}</small></th>
       ${uno ? '<th>Mejora</th><th>Sumativa efectiva</th><th>Promedio formativo</th><th>Nota trimestral</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -2287,6 +2316,12 @@ function pjResp(sel) {
   const v = sel !== undefined ? sel : $('pj-resp').value, a = [...document.querySelectorAll('.pj-a:checked')].map(x => x.value);
   $('pj-resp').innerHTML = '<option value="TUTOR">Tutor/a del curso</option>' + a.map(x => `<option value="${esc(x)}">Docente de ${esc(x)}</option>`).join('');
   $('pj-resp').value = a.includes(v) ? v : 'TUTOR';
+  pjRespPlan(); // v4.38
+}
+function pjRespPlan(sel) {
+  const v = sel !== undefined ? sel : $('pj-rpl').value, a = [...document.querySelectorAll('.pj-a:checked')].map(x => x.value);
+  $('pj-rpl').innerHTML = '<option value="TUTOR">Tutor/a del curso</option>' + a.map(x => `<option value="${esc(x)}">Docente de ${esc(x)}</option>`).join('');
+  $('pj-rpl').value = a.includes(v) ? v : 'TUTOR';
 }
 async function pjAsignaturas(marcadas) {
   try {
@@ -2296,13 +2331,14 @@ async function pjAsignaturas(marcadas) {
 }
 async function guardarProyectoDef() {
   const def = { jornada: $('pj-jor').value, trimestre: $('pj-trim').value, grado: $('pj-gra').value, numero: $('pj-num').value, nombre: $('pj-nom').value,
-    paralelos: [...document.querySelectorAll('.pj-p:checked')].map(x => x.value), asignaturas: [...document.querySelectorAll('.pj-a:checked')].map(x => x.value), responsable: $('pj-resp').value };
+    paralelos: [...document.querySelectorAll('.pj-p:checked')].map(x => x.value), asignaturas: [...document.querySelectorAll('.pj-a:checked')].map(x => x.value), responsable: $('pj-resp').value, respPlanif: $('pj-rpl').value, fechaPlanif: $('pj-fpl').value };
   await run(async () => { const r = await apiT('apiGuardarProyectoDef', def); toast(r.mensaje + (r.avisos && r.avisos.length ? ' ⚠️ ' + r.avisos.join('; ') : ''), r.avisos && r.avisos.length ? 'err' : 'ok'); });
   cargarProyectos();
 }
 function editarProyectoDef(i) {
   const p = S.pj.proyectos[i]; $('pj-gra').value = p.grado; pjNumero(); $('pj-num').value = p.numero; $('pj-nom').value = p.nombre;
-  document.querySelectorAll('.pj-p').forEach(x => x.checked = x.value === p.paralelo); pjAsignaturas(p.asignaturas).then(() => pjResp(p.resp || 'TUTOR')); window.scrollTo(0, 0);
+  document.querySelectorAll('.pj-p').forEach(x => x.checked = x.value === p.paralelo); $('pj-fpl').value = p.fechaPlanif || '';
+  pjAsignaturas(p.asignaturas).then(() => { pjResp(p.resp || 'TUTOR'); pjRespPlan(p.respPlanif || 'TUTOR'); }); window.scrollTo(0, 0);
 }
 async function quitarProyectoDef(clave) {
   if (!confirm('¿Retirar este proyecto?')) return;
@@ -2312,10 +2348,11 @@ async function quitarProyectoDef(clave) {
 async function cargarProyectos() {
   await run(async () => {
     const r = await apiT('apiCargarProyectosDef', { jornada: $('pj-jor').value, trimestre: $('pj-trim').value }); S.pj = r;
-    $('pj-area').innerHTML = `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-sky-50"><tr><th>Curso</th><th>N°</th><th class="text-left">Proyecto</th><th class="text-left">Asignaturas</th><th>Docentes</th><th class="text-left">Nota conjunta</th><th class="text-left">Pendientes (docente: disciplinares / conjuntas)</th><th></th></tr></thead><tbody>
+    $('pj-area').innerHTML = `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-sky-50"><tr><th>Curso</th><th>N°</th><th class="text-left">Proyecto</th><th class="text-left">Asignaturas</th><th>Docentes</th><th class="text-left">Nota conjunta</th><th class="text-left">📤 Planificación del proyecto</th><th class="text-left">Pendientes (docente: disciplinares / conjuntas)</th><th></th></tr></thead><tbody>
       ${r.proyectos.map((p, i) => `<tr><td>${esc(p.grado + ' ' + p.paralelo)}</td><td>${p.numero}</td><td style="text-align:left" class="font-semibold">${esc(p.nombre)}</td><td style="text-align:left">${esc(p.asignaturas.join(', '))}</td><td>${p.participantes}</td><td style="text-align:left">${esc(p.respTxt || '')}</td>
+        <td style="text-align:left">${p.planif && p.planif.sinReq ? `<span class="text-slate-500">${esc(p.planif.respTxt)}</span>` : p.planif ? `<div>${esc(p.planif.respTxt)}</div><div class="text-[10px] text-slate-500">${p.planif.limite ? 'Fecha límite: ' + esc(p.planif.limite) : 'Sin fecha límite'}</div>${p.planif.info ? `<a href="javascript:void(0)" onclick="verPlanif('${esc(p.planif.info.id)}')" class="text-sky-700 underline">${esc(p.planif.info.archivo)}</a>` : ''} ${revBadge(p.planif.estado, p.planif.estado === 'O' && p.planif.info ? p.planif.info.obs : '')}${p.planif.info && p.planif.info.fueraPlazo ? '<div class="text-[9px] text-red-700">fuera de plazo (' + p.planif.info.dias + ' día/s)</div>' : ''}` : ''}</td>
         <td style="text-align:left">${p.pendientes.length ? p.pendientes.map(x => `<div class="text-red-700">⚠️ ${esc(x.docente)}: ${x.faltanDisc} / ${x.faltanVal}</div>`).join('') : '<b class="text-emerald-700">✅ Completo</b>'}</td>
-        <td class="whitespace-nowrap"><button onclick="editarProyectoDef(${i})" class="btn btn-sec py-1">✏️</button><button onclick="quitarProyectoDef('${esc(p.clave)}')" class="btn bg-red-50 text-red-700 py-1">🗑</button></td></tr>`).join('') || '<tr><td colspan="8" class="text-slate-400 py-3">Aún no hay proyectos registrados para este trimestre.</td></tr>'}</tbody></table></div>`;
+        <td class="whitespace-nowrap"><button onclick="editarProyectoDef(${i})" class="btn btn-sec py-1">✏️</button><button onclick="quitarProyectoDef('${esc(p.clave)}')" class="btn bg-red-50 text-red-700 py-1">🗑</button></td></tr>`).join('') || '<tr><td colspan="9" class="text-slate-400 py-3">Aún no hay proyectos registrados para este trimestre.</td></tr>'}</tbody></table></div>`;
   });
 }
 // ---- v4.18: mejoras (Rectorado / Vicerrectorado) ----
@@ -2458,7 +2495,7 @@ function pintarMenuDoc() {
   if (tut.length) g.push({ t: '⭐ Tutoría', c: '#6d28d9', items: tut });
   const inf = (S.plInf || []).map((x, n) => [x, n]).filter(([x]) => !infTut(x)).map(([x, n]) => it(x[1], () => { const b = $('pl-informes').querySelectorAll('button')[n]; if (b) b.click(); }));
   if (inf.length) g.push({ t: '📄 Informes', c: '#475569', items: inf });
-  if (!(S.cat.bloqueos || []).includes('MIS_PLANIF')) g.push({ t: '📂 Planificaciones', c: '#9a3412', items: [it('📂 Ver mis planificaciones por trimestre', () => irTab('misplan'))] }); // v4.31
+  g.push({ t: '📂 Planificaciones', c: '#9a3412', items: ((S.cat.bloqueos || []).includes('MIS_PLANIF') ? [] : [it('📂 Ver mis planificaciones por trimestre', () => irTab('misplan'))]).concat([it('📤 Subir planificación del proyecto / del refuerzo', () => irTab('misplan'))]) }); // v4.31 · v4.38
   if (S.cat.coordinador) g.push({ t: '📂 Coordinación', c: '#c2410c', items: [it('📤 Subir planificaciones de mis docentes', () => irTab('planif')), it('✅ Ver qué docentes ya entregaron', () => irTab('planif'))] });
   g.push({ t: '📅 Cronograma escolar', c: '#0e7490', items: [it('Ver cronograma', () => irTab('crono'))] });
   if (S.cat.enlaceFormatos) g.push({ t: '📁 Plantillas y formatos', c: '#047857', items: [it('Abrir plantillas y formatos institucionales', () => window.open(S.cat.enlaceFormatos, '_blank', 'noopener'))] }); // v4.27.4
@@ -2495,9 +2532,33 @@ setInterval(() => {
   if (S.ses && S.ses.rol === 'DOCENTE') actualizarCampana();
 }, 500);
 function actualizarCampana() { const n = ((S.cat && S.cat.avisos) || {}).pendientes ? S.cat.avisos.pendientes.length : 0; $('b-pend').classList.toggle('hidden', !(S.ses && S.ses.rol === 'DOCENTE')); $('b-pend-n').textContent = n || ''; }
+// v4.38: recordatorios del calendario. «Entendido» los oculta hasta que aparezca uno nuevo (se guarda en este navegador).
+const EVT_META = { INICIO: ['🟢', 'Inicio de trimestre', '#047857', '#ecfdf5'], FIN: ['🔴', 'Fin de trimestre', '#b91c1c', '#fef2f2'], ALERTAS: ['⚠️', 'Alertas tempranas', '#b45309', '#fffbeb'],
+  PROY: ['🧩', 'Proyectos', '#0f766e', '#f0fdfa'], PLANIF: ['📤', 'Ingreso de planificaciones', '#c2410c', '#fff7ed'], REFPLAN: ['📑', 'Planificación de refuerzo', '#6d28d9', '#f5f3ff'] };
+const evtKey = () => 'evt38_' + ((S.ses || {}).usuario || '');
+function evtVistos() { try { return JSON.parse(localStorage.getItem(evtKey()) || '[]'); } catch (e) { return []; } }
+function eventosNuevos() { const v = evtVistos(); return ((S.cat || {}).eventos || []).filter(e => !v.includes(e.id)); }
+function verEventos(alIngresar) {
+  const l = (S.cat || {}).eventos || [], fm = f => { const [y, m, d] = f.split('-'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(+y, m - 1, +d).getDay()] + ' ' + d + '/' + m; };
+  $('evt-sub').textContent = l.length ? 'Lo que viene en los próximos días' : 'No hay recordatorios para los próximos días.';
+  $('evt-lista').innerHTML = l.length ? l.map(e => { const m = EVT_META[e.cat] || ['•', e.cat, '#334155', '#f8fafc'], urg = e.dias <= 1;
+    return `<div class="rounded-2xl p-3 ${urg ? 'evt-urg' : ''}" style="border-left:8px solid ${m[2]};background:${m[3]}">
+      <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[10px] font-black uppercase tracking-wide" style="color:${m[2]}">${m[0]} ${esc(m[1])}</span>
+        <span class="px-2 py-0.5 rounded-full text-white font-black text-[11px]" style="background:${m[2]}">${e.dias === 0 ? '¡HOY!' : (e.dias === 1 ? 'Mañana' : 'Faltan ' + e.dias + ' días')} · ${esc(fm(e.fecha))}</span></div>
+      <div class="text-sm font-black mt-1 text-slate-800">${esc(e.titulo)}</div>${e.detalle ? `<div class="text-[11px] text-slate-600">${esc(e.detalle)}</div>` : ''}</div>`; }).join('')
+    : '<p class="text-emerald-700 font-bold">✅ Sin fechas importantes en los próximos días.</p>';
+  S.evtLuegoPend = !!alIngresar;
+  abrirModal('m-evt');
+}
+function cerrarEventos() {
+  try { const ids = ((S.cat || {}).eventos || []).map(e => e.id), v = evtVistos().filter(x => x >= (S.cat.hoy || '')); localStorage.setItem(evtKey(), JSON.stringify([...new Set(v.concat(ids))])); } catch (e) { /* navegador sin almacenamiento */ }
+  cerrarModal('m-evt');
+  if (S.evtLuegoPend && !S.pendVisto && ((S.cat.avisos || {}).pendientes || []).length) { S.pendVisto = true; setTimeout(verPendientes, 200); }
+  S.evtLuegoPend = false;
+}
 function verPendientes() {
   const l = ((S.cat && S.cat.avisos) || {}).pendientes || [];
-  const ico = { INSUMOS: '📝', REFUERZO: '🩹', MEJORA: '📈', PROYECTO: '🧩', PLANIFICACION: '📤' }, tit = { INSUMOS: 'Insumos formativos', REFUERZO: 'Refuerzo pedagógico', MEJORA: 'Mejoras', PROYECTO: 'Proyecto / sumativa', PLANIFICACION: 'Planificaciones' };
+  const ico = { INSUMOS: '📝', REFUERZO: '🩹', MEJORA: '📈', PROYECTO: '🧩', PLANIFICACION: '📤', PLAN_PROY: '🧩', PLAN_REF: '📑' }, tit = { INSUMOS: 'Insumos formativos', REFUERZO: 'Refuerzo pedagógico', MEJORA: 'Mejoras', PROYECTO: 'Proyecto / sumativa', PLANIFICACION: 'Planificaciones', PLAN_PROY: 'Planificación del proyecto (usted la sube)', PLAN_REF: 'Planificación del refuerzo de alertas tempranas' };
   const grupos = {}; l.forEach(x => (grupos[x.tipo] = grupos[x.tipo] || []).push(x.texto));
   $('mp-lista').innerHTML = l.length ? Object.keys(grupos).map(k => `<div class="border rounded-2xl p-2"><div class="font-black mb-1">${ico[k] || '•'} ${tit[k] || k}</div>${grupos[k].map(t => `<div>• ${esc(t)}</div>`).join('')}</div>`).join('')
     : '<p class="text-emerald-700 font-bold">✅ No tiene pendientes por ahora.</p>';
@@ -2606,9 +2667,16 @@ async function cargarCoord() {
       coAsigs();
       $('co-sub').innerHTML = r.subniveles.map(a => `<label class="flex items-center gap-1"><input type="checkbox" class="co-sub-c" value="${esc(a)}"> ${esc(a)}</label>`).join('');
     }
+    // v4.38: carpetas (solo Rectorado; Vicerrectorado si el Administrador lo habilita)
+    const carpBadge = ci => !ci || !ci.id ? '<span class="font-bold text-amber-800">⚠️ Sin carpeta</span>' : ci.acceso === '?' ? '<span class="text-slate-500">❔ Acceso sin verificar</span>' : (ci.acceso === 'OK' ? '<span class="font-bold text-emerald-700">✔ Carpeta accesible</span>' : (ci.acceso === 'LECTURA' ? '<span class="font-bold text-amber-800" title="La cuenta del sistema puede verla, pero no figura como Editor">⚠️ Sin permiso de edición</span>' : '<span class="font-bold text-red-700">⚠️ Sin acceso</span>'));
+    $('co-carp').innerHTML = r.puedeCarpetas ? `<div class="bg-sky-50 border border-sky-200 rounded-2xl p-2 mb-2 space-y-1"><div class="font-black">📁 Carpeta principal de planificaciones de proyectos y de refuerzo</div>
+      <div class="text-[10px] text-slate-600">Dentro de esta carpeta el sistema crea solo «Proyectos / N° Trimestre» y «Refuerzo / N° Trimestre / Corte». Debe estar compartida como <b>Editor</b> con la cuenta del sistema.</div>
+      <div class="flex flex-wrap items-center gap-2">${carpBadge(r.carpetaPrincipal)}${r.carpetaPrincipal && r.carpetaPrincipal.url ? `<a href="${esc(r.carpetaPrincipal.url)}" target="_blank" class="btn btn-sec py-0.5">📁 Abrir carpeta</a>` : ''}
+        <input id="co-cp" class="inp py-0.5" style="width:auto;min-width:260px" placeholder="Enlace o ID de la carpeta" value="${esc(r.carpetaPrincipal && r.carpetaPrincipal.id || '')}"><button onclick="guardarCarpetaPrincipal()" class="btn btn-ok py-0.5">💾 Guardar carpeta</button><button onclick="verificarCarpetas()" class="btn btn-sec py-0.5" title="Comprueba si la cuenta del sistema puede guardar en cada carpeta">🔎 Verificar todas las carpetas</button></div></div>` : '';
     $('co-area').innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-2"><label class="lbl m-0">Ver el avance del</label><select class="inp" style="width:auto" onchange="S.coTrim=Number(this.value);cargarCoord()">${[1, 2, 3].map(t => `<option value="${t}" ${t === r.trimestre ? 'selected' : ''}>${t}° trimestre</option>`).join('')}</select></div>` + (r.coordinaciones.length ? r.coordinaciones.map(c => `<div class="border rounded-2xl p-2 mb-2">
       <div class="flex flex-wrap justify-between gap-2"><div><b>${esc(c.coordinador)}</b> · ${esc(c.texto)}${c.fechaLimite ? ' · fecha límite ' + esc(c.fechaLimite) : ''} · <span class="font-black ${c.entregados === c.docentes.length ? 'text-emerald-700' : 'text-amber-700'}">${c.entregados}/${c.docentes.length} entregadas en el ${c.trimestre}° trimestre</span></div>
         ${r.puedeEditar ? `<button onclick="quitarCoord('${esc(c.id)}')" class="btn btn-sec py-0.5">Quitar</button>` : ''}</div>
+      ${r.puedeCarpetas ? `<div class="flex flex-wrap items-center gap-2 text-[10px] mt-1">${carpBadge(c.carpetaInfo)}${c.carpetaInfo && c.carpetaInfo.url ? `<a href="${esc(c.carpetaInfo.url)}" target="_blank" class="btn btn-sec py-0.5">📁 Abrir carpeta</a>` : ''}${c.cambiarCarpeta ? `<button onclick="cambiarCarpetaCoord('${esc(c.id)}')" class="btn btn-sec py-0.5">✏️ Cambiar carpeta</button>` : ''}</div>` : ''}
       ${r.puedeEditar ? `<div class="flex flex-wrap items-end gap-1 text-[10px] mt-1">${[0, 1, 2].map(k => `<label>${k + 1}° T <input type="date" id="cf-${esc(c.id)}-${k}" class="inp py-0.5" style="width:auto" value="${esc(c.fechas[k] || '')}"></label>`).join('')}<button onclick="fechasCoord('${esc(c.id)}')" class="btn btn-ok py-0.5">💾 Fechas límite</button></div>` : ''}
       <table class="w-full planilla text-[11px] mt-1"><thead class="bg-slate-50"><tr><th class="text-left">Docente</th><th class="text-left" colspan="2">Asignatura y año · archivo · revisión</th><th>Subidas</th></tr></thead><tbody>
       ${c.docentes.map(d => `<tr><td style="text-align:left;vertical-align:top">${esc(d.nombre)}</td><td style="text-align:left" colspan="2">${unidadesPlan(d, c.trimestre)}</td>
@@ -2631,6 +2699,15 @@ function coAsigs() {
 async function guardarCoord() {
   const x = { idDocente: $('co-doc').value, area: $('co-are').value, subniveles: [...document.querySelectorAll('.co-sub-c:checked')].map(i => i.value), asignaturas: [...document.querySelectorAll('.co-asig-c:checked')].map(i => i.value), jornada: $('co-jor').value, carpeta: $('co-car').value, fechas: [1, 2, 3].map(t => $('co-lim' + t).value) }; // v4.31
   await run(async () => { const r = await apiT('apiGuardarCoordinador', x); toast(r.mensaje, 'ok'); cargarCoord(); });
+}
+async function cambiarCarpetaCoord(id) { // v4.38
+  const v = prompt('Pegue el enlace (o el ID) de la nueva carpeta de Drive de esta coordinación.\nLo que ya se subió se queda en la carpeta anterior.');
+  if (!v) return;
+  await run(async () => { const r = await apiT('apiCambiarCarpetaCoord', id, v); toast(r.mensaje, /⚠️/.test(r.mensaje) ? 'err' : 'ok'); cargarCoord(); });
+}
+async function verificarCarpetas() { await run(async () => { const r = await apiT('apiVerificarCarpetas'); toast(r.mensaje, 'ok'); cargarCoord(); }); }
+async function guardarCarpetaPrincipal() {
+  await run(async () => { const r = await apiT('apiGuardarCarpetaPrincipal', $('co-cp').value); toast(r.mensaje, /⚠️/.test(r.mensaje) ? 'err' : 'ok'); cargarCoord(); });
 }
 async function fechasCoord(id) { await run(async () => { const r = await apiT('apiFechasCoordinador', id, [0, 1, 2].map(k => $('cf-' + id + '-' + k).value)); toast(r.mensaje, 'ok'); cargarCoord(); }); }
 const REV_TXT = { P: ['⏳ Por revisar', 'text-amber-700'], A: ['✅ Aprobada', 'text-emerald-700'], O: ['↩️ Con observaciones', 'text-red-700'], S: ['— Sin subir', 'text-slate-400'], '': ['⏳ Pendiente', 'text-amber-700'] };
@@ -2694,7 +2771,7 @@ async function cargarRevPlan(cambioTrim) {
   await run(async () => {
     const jf = (S.cat.jornadaFija || ''), j = jf || ($('rv-jor').value || 'Ambas');
     $('rv-jor-w').classList.toggle('hidden', !!jf);
-    const r = S.rv = await apiT('apiRevisionPlan', { jornada: j, trimestre: cambioTrim || S.rvT ? $('rv-trim').value : '' });
+    const r = S.rv = await apiT('apiRevisionPlan', { jornada: j, trimestre: cambioTrim || S.rvT ? $('rv-trim').value : '', tipo: $('rv-tipo') ? $('rv-tipo').value : '' });
     S.rvT = true; $('rv-trim').value = String(r.trimestre);
     pintarRevPlan();
   });
@@ -2704,8 +2781,8 @@ function pintarRevPlan() {
   const e = $('rv-est').value, l = r.filas.map((x, i) => [x, i]).filter(([x]) => !e || x.estado === e);
   $('rv-res').innerHTML = `<b>${r.trimestre}° trimestre · ${esc(r.jornada)}:</b> ✅ ${r.resumen.aprobadas} aprobadas · ⏳ ${r.resumen.porRevisar} por revisar · ↩️ ${r.resumen.observadas} con observaciones · — ${r.resumen.sinSubir} sin subir (de ${r.resumen.total})` +
     `<br><span class="text-slate-500">Checklist: ${r.conf.criterios.length ? r.conf.criterios.map(esc).join(' · ') : 'no activado'} · Observaciones: ${r.conf.observaciones ? 'habilitadas' : 'no habilitadas'} (lo define el Administrador).</span>`;
-  $('rv-area').innerHTML = l.length ? `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-slate-100"><tr><th class="text-left">Área / coordinación</th><th class="text-left">Docente</th><th class="text-left">Asignatura y año</th><th class="text-left">Archivo</th><th>Estado</th><th></th></tr></thead><tbody>
-    ${l.map(([x, i]) => `<tr><td class="text-left">${esc(x.area)}</td><td class="text-left">${esc(x.docente)}</td><td class="text-left font-semibold">${esc(x.unidad)}</td>
+  $('rv-area').innerHTML = l.length ? `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-slate-100"><tr><th class="text-left">${r.tipo ? 'Tipo' : 'Área / coordinación'}</th><th class="text-left">${r.tipo === 'PROY' ? 'Responsable' : 'Docente'}</th><th class="text-left">${r.tipo === 'PROY' ? 'Proyecto' : (r.tipo === 'REF' ? 'Asignatura, curso y corte' : 'Asignatura y año')}</th><th class="text-left">Archivo</th><th>Estado</th><th></th></tr></thead><tbody>
+    ${l.map(([x, i]) => `<tr><td class="text-left">${esc(x.area)}</td><td class="text-left">${esc(x.docente)}</td><td class="text-left font-semibold">${esc(x.unidad)}${x.limite ? `<div class="text-[9px] text-slate-500">Fecha límite: ${esc(x.limite)}</div>` : ''}</td>
       <td class="text-left">${x.ultima ? `<a href="javascript:void(0)" onclick="verPlanif('${esc(x.ultima.id)}')" class="text-sky-700 underline">${esc(x.ultima.archivo)}</a><div class="text-[9px] text-slate-500">${esc(x.ultima.fecha)}${x.versiones > 1 ? ' · versión ' + x.versiones : ''}</div>` : '—'}</td>
       <td>${revBadge(x.estado, x.estado === 'O' && x.ultima ? x.ultima.obs : '')}${x.ultima && x.ultima.revInfo ? `<div class="text-[9px] text-slate-500">${esc(x.ultima.revInfo)}</div>` : ''}</td>
       <td>${x.ultima ? `<button onclick="abrirRevPlan(${i})" class="btn btn-ok py-0.5">📋 Revisar</button>` : ''}</td></tr><tr id="rv-p-${i}" class="hidden"><td colspan="6"></td></tr>`).join('')}</tbody></table></div>`
@@ -2727,11 +2804,34 @@ async function guardarRevPlan(i, est) {
 }
 async function imprimirRevPlan() {
   const jf = S.cat.jornadaFija || '', j = jf || ($('rv-jor').value || 'Ambas');
+  const tp = $('rv-tipo') ? $('rv-tipo').value : ''; // v4.38: proyectos y refuerzo → informe de cumplimiento de ese tipo
+  if (tp) return run(async () => mostrarReporte(await apiT('apiReporte', 'cumplimiento', { jornada: j, trimestre: Number($('rv-trim').value), ver: tp })));
   await run(async () => mostrarReporte(await apiT('apiReporte', 'planif_rev', { jornada: j, trimestre: Number($('rv-trim').value) })));
 }
 // v4.35: Administrador – cálculo formativo, respaldos y auditoría
 async function cargarConfAdmin() {
-  try { const c = S.confAdm = await apiT('apiConfAdmin'); document.querySelectorAll('input[name=ca-modo]').forEach(r => { r.checked = r.value === c.modo; }); $('ca-resp').value = c.respaldos; document.querySelectorAll('input[name=ca-mej]').forEach(r => { r.checked = r.value === c.mejoraSobre; }); document.querySelectorAll('input[name=ca-ref]').forEach(r => { r.checked = r.value === c.refModo; }); } catch (e) { /* nada */ }
+  try { const c = S.confAdm = await apiT('apiConfAdmin'); document.querySelectorAll('input[name=ca-modo]').forEach(r => { r.checked = r.value === c.modo; }); $('ca-resp').value = c.respaldos; document.querySelectorAll('input[name=ca-mej]').forEach(r => { r.checked = r.value === c.mejoraSobre; }); document.querySelectorAll('input[name=ca-ref]').forEach(r => { r.checked = r.value === c.refModo; }); if ($('ca38')) pintarConfAdmin38(c); } catch (e) { if ($('ca38')) $('ca38').innerHTML = '<span class="text-red-700">' + esc(e.message) + '</span>'; }
+}
+function pintarConfAdmin38(c) {
+  const sel = (id, v) => `<select id="${id}" class="inp" style="width:auto"><option value="NO" ${v ? '' : 'selected'}>NO</option><option value="SI" ${v ? 'selected' : ''}>SÍ</option></select>`;
+  const rc = c.recordatorio || {};
+  $('ca38').innerHTML = `<div class="grid sm:grid-cols-2 gap-3">
+      <div class="border rounded-xl p-2"><div class="font-bold">📁 Vicerrectorado puede ver y cambiar las carpetas de Drive</div><div class="text-[10px] text-slate-500 mb-1">Por defecto solo Rectorado ve los enlaces de las carpetas (coordinaciones y carpeta principal) y los cambia.</div>${sel('ca-carv', c.carpetasVice)}</div>
+      <div class="border rounded-xl p-2"><div class="font-bold">📢 Comunicados a docentes por correo</div><div class="text-[10px] text-slate-500 mb-1">Con NO, la opción no aparece para nadie. Con SÍ, Rectorado (y Vicerrectorado, solo a su jornada) puede enviarlos desde «Consultar docentes».</div>${sel('ca-com', c.comunicados)}</div>
+      <div class="border rounded-xl p-2"><div class="font-bold">✉️ Correo de recordatorio de los lunes (7:00)</div><div class="text-[10px] text-slate-500 mb-1">Cada lunes, cada docente recibe sus pendientes y las fechas de la semana. Apáguelo en vacaciones. Estado: <b class="${rc.activo && rc.alarma === 'SI' ? 'text-emerald-700' : 'text-amber-700'}">${rc.activo ? 'encendido' : 'apagado'}${rc.activo && rc.alarma !== 'SI' ? ' (falta programar la alarma: pulse Guardar)' : ''}</b></div>
+        <select id="ca-rec" class="inp" style="width:auto"><option value="SI" ${rc.activo ? 'selected' : ''}>Encendido</option><option value="NO" ${rc.activo ? '' : 'selected'}>Apagado</option></select></div>
+      <div class="border rounded-xl p-2 space-y-1"><div class="font-bold">📅 Aviso al ingresar y plazos</div>
+        <label class="flex items-center gap-2">Mostrar las fechas de los próximos <input id="ca-recd" type="number" min="1" max="30" class="inp" style="width:70px" value="${c.recDias}"> días</label>
+        <label class="flex items-center gap-2">Planificación del refuerzo: hasta <input id="ca-refd" type="number" min="0" max="60" class="inp" style="width:70px" value="${c.refPlanDias}"> día(s) después del cierre del corte</label></div></div>
+    <div class="border rounded-xl p-2"><div class="font-bold">🗂️ Tipos de actividad del Cronograma escolar que generan recordatorio</div>
+      <div class="text-[10px] text-slate-500 mb-1">Inicio y fin de trimestre, cierre de cortes, fechas de planificaciones y de proyectos salen solos del sistema. Aquí puede sumar tipos del cronograma (por ejemplo «Entrega de informes»). El cronograma solo se lee.</div>
+      ${c.cronoErr ? `<div class="text-red-700 font-bold">${esc(c.cronoErr)}</div>` : (c.cronoTipos.length ? `<div class="grid sm:grid-cols-2 gap-x-4 gap-y-1">${c.cronoTipos.map(t => `<label class="flex items-center justify-between gap-2"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(t.color)}"></i> ${esc(t.nombre)}</span>
+        <select class="inp ca-ct" data-t="${esc(t.id)}" style="width:auto"><option value="">— no —</option>${c.categorias.map(k => `<option value="${k.k}" ${c.cronoMapa[t.id] === k.k ? 'selected' : ''}>${esc(k.n)}</option>`).join('')}</select></label>`).join('')}</div>` : '<span class="text-slate-400">El cronograma no tiene tipos de actividad.</span>')}</div>`;
+}
+async function guardarConfAdmin38() {
+  const mapa = {}; document.querySelectorAll('.ca-ct').forEach(x => { if (x.value) mapa[x.dataset.t] = x.value; });
+  const x = { carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, cronoMapa: mapa };
+  await run(async () => { const r = await apiT('apiGuardarConfAdmin', x); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
 }
 async function guardarConfAdmin() {
   const m = (document.querySelector('input[name=ca-modo]:checked') || {}).value, n = $('ca-resp').value;
@@ -2812,7 +2912,12 @@ async function quitarPPE(id) { if (!confirm('¿Quitar este grupo? La asistencia 
 async function infPPE(j, g, p) { await run(async () => mostrarReporte(await apiT('apiReporte', 'ppe', { jornada: j, grado: g, paralelo: p }))); }
 async function cargarMisPlanif() {
   await run(async () => {
-    const r = await apiT('apiMisPlanificaciones');
+    // v4.38: primero lo que el docente debe subir (planificación del proyecto si es responsable, y del refuerzo de sus alertas)
+    let px = null; try { px = await apiT('apiMisPlanX'); } catch (e) { px = null; }
+    S.px = [];
+    const pxHtml = px && (px.proyectos.length || px.refuerzo.length) ? `<div class="card space-y-2"><div class="font-black text-xs">📤 Planificaciones a su cargo: proyecto y refuerzo de alertas tempranas (${px.trimestre}° trimestre)</div>
+      ${px.proyectos.map(p => planXBox('PROY', p, { clave: p.clave, desde: 'misplan' })).join('')}${px.refuerzo.map(x => planXBox('REF', x, { ctx: x.ctx, desde: 'misplan' })).join('')}</div>` : '';
+    let r; try { r = await apiT('apiMisPlanificaciones'); } catch (e) { $('mp-area').innerHTML = pxHtml + `<div class="card text-xs text-slate-500">${esc(e.message)}</div>`; return; }
     const lk = a => `<a href="javascript:void(0)" onclick="verPlanif('${esc(a.id)}')" class="text-sky-700 underline font-semibold">${esc(a.archivo)}</a> <small class="text-slate-500">(${esc(a.fecha)} · ${esc(a.por || '')})</small>`;
     $('mp-area').innerHTML = (r.coordinaciones.length ? r.coordinaciones.map(c => `<div class="card space-y-2"><div class="font-black text-xs">📂 ${esc(c.texto)} · coordinador/a: ${esc(c.coordinador)}</div>
       <div class="grid sm:grid-cols-3 gap-2">${c.trimestres.map(t => `<div class="border rounded-2xl p-2 ${t.archivos.length ? 'bg-emerald-50 border-emerald-200' : (t.trimestre === c.actual ? 'bg-amber-50 border-amber-200' : 'bg-slate-50')}">
@@ -2822,6 +2927,7 @@ async function cargarMisPlanif() {
       ${c.general.length ? `<div class="text-[11px]"><b>Antes de separar por trimestre (General):</b><br>${c.general.map(lk).join('<br>')}</div>` : ''}</div>`).join('')
       : '<div class="card text-xs text-slate-500">Aún no tiene coordinador/a asignado/a para sus clases.</div>')
       + (r.otros.length ? `<div class="card text-[11px]"><b>Otras planificaciones suyas</b> (coordinaciones anteriores):<br>${r.otros.map(a => (a.trimestre ? a.trimestre + '° T: ' : 'General: ') + lk(a)).join('<br>')}</div>` : '');
+    $('mp-area').innerHTML = pxHtml + $('mp-area').innerHTML;
   });
 }
 async function subirPlanif(ci, di, ui) {
@@ -2843,9 +2949,7 @@ async function cargarCrono(forzar) {
   await run(async () => {
     const r = S.crono = await apiT('apiCronograma');
     if (!S.crFecha) S.crFecha = ymdC(new Date());
-    const areas = [...new Set(r.actividades.concat(r.semanal).map(a => a.area).filter(Boolean))].sort();
-    $('cr-area').innerHTML = '<option value="">Todas las áreas</option>' + areas.map(a => `<option>${esc(a)}</option>`).join('');
-    $('cr-ley').innerHTML = r.tipos.map(t => `<span class="px-1.5 py-px rounded-full font-semibold" style="background:${esc(t.color)}33;border:1px solid ${esc(t.color)}">${esc(t.nombre)}${t.sinClases ? ' · sin clases' : ''}</span>`).join('');
+    $('cr-area').innerHTML = '<option value="">Todas las áreas</option>'; // v4.38: sin filtro de áreas (se muestran todas las actividades)
     $('cr-b-mail').classList.toggle('hidden', !r.puedeCorreo);
     $('cr-info').textContent = 'Se toma del sistema del cronograma (solo lectura) · leído: ' + r.leido;
     crPintar();
@@ -2888,6 +2992,9 @@ function crPintar() {
   $('cr-per').classList.toggle('hidden', S.crVista !== 'tri');
   if (S.crVista === 'tri') { const ps = crPeriodos(), v = $('cr-per').value; $('cr-per').innerHTML = ps.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join(''); const ac = ps.find(p => p.id === v) || ps.find(p => p.inicio <= S.crFecha && S.crFecha <= p.fin) || ps[0]; if (ac) $('cr-per').value = ac.id; }
   const [desde, hasta, per] = crRango(), lista = S.crLista = crActs(desde, hasta, S.crVista === 'sem');
+  // v4.38: la leyenda muestra solo los tipos usados en la semana, mes o trimestre que se está viendo
+  const usadosV = new Set(lista.map(x => x.tipo)), leyV = S.crono.tipos.filter(t => usadosV.has(t.id));
+  $('cr-ley').innerHTML = leyV.length ? leyV.map(t => `<span class="px-1.5 py-px rounded-full font-semibold" style="background:${esc(t.color)}33;border:1px solid ${esc(t.color)}">${esc(t.nombre)}${t.sinClases ? ' · sin clases' : ''}</span>`).join('') : '';
   const sinCl = y => lista.some(x => x.inicio <= y && y <= x.fin && crTipo(x.tipo) && (S.crono.tipos.find(t => t.id === x.tipo) || {}).sinClases);
   const chip = (x, i) => `<button class="cr-act" style="background:${esc(crTipo(x.tipo).color)}33;border-left:3px solid ${esc(crTipo(x.tipo).color)}" title="${esc(x.titulo + (x.responsable ? ' · ' + x.responsable : ''))}" onclick="crInfo(${i})">${esc(x.titulo)}</button>`;
   if (S.crVista === 'mes') {
@@ -3160,6 +3267,10 @@ async function guardarConfig() {
   await run(async () => { const r = await apiT('apiGuardarConfig', pares); toast(r.mensaje, 'ok'); await refrescarCatalogo(); });
 }
 async function guardarDirectivo(rol) { await run(async () => { const r = await apiT('apiGuardarDirectivo', rol, $('dir-' + rol).value, $('dirc-' + rol).value, $('dire-' + rol).value); toast(r.mensaje, 'ok'); }); }
+async function vaciarDirectivo(rol) { // v4.38
+  if (!confirm('¿Vaciar los datos de este cargo?\n\nSe borran nombre, cédula y correo (el cargo se conserva) y el acceso queda bloqueado hasta registrar a la nueva persona y generar su clave. Las calificaciones y registros no se tocan.')) return;
+  await run(async () => { const r = await apiT('apiVaciarDirectivo', rol); toast(r.mensaje, 'ok'); cargarInstitucion(); });
+}
 async function resetDirectivo(rol) {
   if (!confirm('¿Generar nueva contraseña para este cargo?')) return;
   await run(async () => { const r = await apiT('apiRestablecerClaveDirectivo', rol); mostrarCred(r.credenciales); });
@@ -3407,21 +3518,51 @@ async function iniConsulta() {
   } catch (e) { toast(e.message, 'err'); }
 }
 async function consultarDocentes(modo) {
-  const f = { jornada: $('cs-jor').value, nivel: $('cs-niv').value, area: $('cs-are').value, grado: $('cs-gra').value, paralelo: $('cs-par').value, comision: $('cs-com').value, tutor: $('cs-tut').value };
+  const f = { jornada: $('cs-jor').value, nivel: $('cs-niv').value, area: $('cs-are').value, grado: $('cs-gra').value, paralelo: $('cs-par').value, comision: $('cs-com').value, tutor: $('cs-tut').value, coord: $('cs-coo') ? $('cs-coo').value : '' };
   await run(async () => {
     const r = await apiT('apiReporte', 'docentes', f);
     if (modo === 'imprimir') return mostrarReporte(r);
     if (modo === 'excel') {
       if (typeof XLSX === 'undefined') return toast('No se pudo cargar el generador de Excel.', 'err');
-      const filas = [['N°', 'Docente', 'Cédula', 'Correo', 'Jornada', 'Tutoría', 'Clases (curso · asignatura)', 'Comisiones', 'Carga horaria total']]
-        .concat(r.filas.map((x, i) => [i + 1, x.docente, x.cedula, x.correo, x.jornada, x.tutor, (x.porJornada && x.porJornada.length ? x.porJornada.map(j => j.jornada + (j.horas ? ' (' + j.horas + ' h)' : '') + ': ' + j.clases.join('; ')).join('\n') : x.clases.join('\n')), x.comisiones.join('\n'), x.total]));
-      const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = [5, 30, 12, 26, 11, 12, 50, 40, 10].map(w => ({ wch: w }));
+      const filas = [['N°', 'Docente', 'Cédula', 'Correo', 'Jornada', 'Tutoría', 'Clases (curso · asignatura)', 'Comisiones', 'Carga horaria total', 'Fecha de ingreso', 'Ingreso al magisterio', 'Coordinación']]
+        .concat(r.filas.map((x, i) => [i + 1, x.docente, x.cedula, x.correo, x.jornada, x.tutor, (x.porJornada && x.porJornada.length ? x.porJornada.map(j => j.jornada + (j.horas ? ' (' + j.horas + ' h)' : '') + ': ' + j.clases.join('; ')).join('\n') : x.clases.join('\n')), x.comisiones.join('\n'), x.total, x.ingreso || '', x.magisterio || '', (x.coordina || []).join('\n')]));
+      const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = [5, 30, 12, 26, 11, 12, 50, 40, 10, 12, 12, 40].map(w => ({ wch: w }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Docentes'); XLSX.writeFile(wb, 'Docentes_consulta.xlsx'); return;
     }
-    $('cs-area').innerHTML = `<p class="text-[11px] font-bold">${r.filas.length} docente(s) encontrados.</p>
-      <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-sky-50"><tr><th>N°</th><th class="text-left">Docente</th><th>Jornada</th><th>Tutoría</th><th class="text-left">Clases</th><th class="text-left">Comisiones</th><th>Horas</th></tr></thead><tbody>
-      ${r.filas.map((x, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${esc(x.docente)}</td><td>${esc(x.jornada)}</td><td>${esc(x.tutor)}</td><td style="text-align:left" class="text-[11px]">${clasesJor(x)}</td><td style="text-align:left" class="text-[11px]">${x.comisiones.map(esc).join('<br>') || '—'}</td><td class="font-bold">${x.total}</td></tr>`).join('') || '<tr><td colspan="7" class="text-slate-400 py-3">Ningún docente cumple los filtros.</td></tr>'}</tbody></table></div>`;
+    S.csRes = r; // v4.38: correos y comunicados
+    const conCorreo = r.filas.filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(x.correo || '').trim()));
+    $('cs-area').innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 mb-1"><p class="text-[11px] font-bold">${r.filas.length} docente(s) encontrados · ${conCorreo.length} con correo.</p>
+      <div class="flex flex-wrap gap-1"><button onclick="copiarCorreosCs()" class="btn btn-sec py-1">📋 Copiar correos</button>${S.cat.comunicados ? '<button onclick="abrirComunicado()" class="btn btn-warn py-1">📢 Comunicado a estos docentes</button>' : ''}</div></div>
+      <div id="cs-com-w" class="hidden"></div>
+      <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-sky-50"><tr><th>N°</th><th class="text-left">Docente</th><th>Jornada</th><th>Tutoría</th><th class="text-left">Clases</th><th class="text-left">Comisiones</th><th>Horas</th><th>Correo</th><th>Ingreso a la IE</th><th>Ingreso al magisterio</th></tr></thead><tbody>
+      ${r.filas.map((x, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${esc(x.docente)}${(x.coordina || []).length ? `<div class="text-[9px] text-orange-700">📤 Coordina: ${x.coordina.map(esc).join('; ')}</div>` : ''}</td><td>${esc(x.jornada)}</td><td>${esc(x.tutor)}</td><td style="text-align:left" class="text-[11px]">${clasesJor(x)}</td><td style="text-align:left" class="text-[11px]">${x.comisiones.map(esc).join('<br>') || '—'}</td><td class="font-bold">${x.total}</td>
+        <td class="text-[10px]">${x.correo ? esc(x.correo) : '<span class="text-red-700 font-bold">sin correo</span>'}</td><td class="text-[10px]">${esc(x.ingreso || '')}</td><td class="text-[10px]">${esc(x.magisterio || '')}</td></tr>`).join('') || '<tr><td colspan="10" class="text-slate-400 py-3">Ningún docente cumple los filtros.</td></tr>'}</tbody></table></div>`;
   });
+}
+// v4.38: copiar los correos de los docentes filtrados y comunicado (si el Administrador lo habilitó)
+function copiarCorreosCs() {
+  const l = ((S.csRes || {}).filas || []).map(x => String(x.correo || '').trim()).filter(c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c));
+  if (!l.length) return toast('Ningún docente del listado tiene correo registrado.', 'err');
+  const t = [...new Set(l)].join(', ');
+  const ok = () => toast(l.length + ' correo(s) copiados. Péguelos en Gmail (en «Para» o «CCO»).', 'ok');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => { prompt('Copie los correos:', t); });
+  else prompt('Copie los correos:', t);
+}
+function abrirComunicado() {
+  const w = $('cs-com-w'), l = (S.csRes || {}).filas || [];
+  w.classList.remove('hidden');
+  w.innerHTML = `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 space-y-2 text-xs mb-2"><div class="font-black">📢 Comunicado por correo</div>
+    <div class="max-h-36 overflow-y-auto bg-white border rounded-xl p-2 grid sm:grid-cols-2 gap-x-3">${l.map((x, i) => `<label class="flex items-center gap-1"><input type="checkbox" class="cs-cm" value="${esc(x.id)}" ${x.correo ? 'checked' : 'disabled'}> ${esc(x.docente)}${x.correo ? '' : ' <span class="text-red-700">(sin correo)</span>'}</label>`).join('')}</div>
+    <input id="cs-cm-as" class="inp" placeholder="Asunto" maxlength="150"><textarea id="cs-cm-tx" class="inp" rows="5" placeholder="Mensaje"></textarea>
+    <p class="text-[10px] text-slate-500">Cada docente recibe su propio correo (nadie ve los correos de los demás). Gmail permite unos 100 envíos al día desde el sistema. Queda registrado en la Auditoría.</p>
+    <div class="flex gap-2"><button onclick="enviarComunicado()" class="btn btn-warn">✉️ Enviar comunicado</button><button onclick="$('cs-com-w').classList.add('hidden')" class="btn btn-sec">Cancelar</button></div></div>`;
+}
+async function enviarComunicado() {
+  const ids = [...document.querySelectorAll('.cs-cm:checked')].map(x => x.value);
+  if (!ids.length) return toast('Marque al menos un docente.', 'err');
+  if (!$('cs-cm-as').value.trim() || !$('cs-cm-tx').value.trim()) return toast('Escriba el asunto y el mensaje.', 'err');
+  if (!confirm('¿Enviar el comunicado a ' + ids.length + ' docente(s)?')) return;
+  await run(async () => { const r = await apiT('apiEnviarComunicado', ids, $('cs-cm-as').value, $('cs-cm-tx').value); toast(r.mensaje, 'ok'); $('cs-com-w').classList.add('hidden'); });
 }
 function ofertaDe(j) { return (S.oferta || []).filter(o => o.jornada === j); }
 function asgCursos() {
@@ -3490,9 +3631,9 @@ async function descargarPlanta() {
   if (typeof XLSX === 'undefined') return toast('No se pudo cargar el generador de Excel.', 'err');
   await run(async () => {
     const r = await apiT('apiReporte', 'planta', { jornada: $('pt-jor').value });
-    const filas = [['N°', 'Docente', 'Cédula', 'Correo', 'Jornada', 'Fecha de ingreso', 'Tutoría', 'Asignaturas (curso · asignatura · horas)', 'Otras actividades', 'Carga horaria total', 'Comisiones']]
-      .concat(r.filas.map((x, i) => [i + 1, x.docente, x.cedula, x.correo, x.jornada, x.ingreso, x.tutor, x.clases.join('\n'), x.actividades.join('\n'), x.total, (x.comisiones || []).join('\n')]));
-    const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = [5, 30, 12, 26, 11, 12, 14, 60, 40, 10, 40].map(w => ({ wch: w }));
+    const filas = [['N°', 'Docente', 'Cédula', 'Correo', 'Jornada', 'Fecha de ingreso', 'Ingreso al magisterio', 'Tutoría', 'Asignaturas (curso · asignatura · horas)', 'Otras actividades', 'Carga horaria total', 'Comisiones']]
+      .concat(r.filas.map((x, i) => [i + 1, x.docente, x.cedula, x.correo, x.jornada, x.ingreso, x.magisterio || '', x.tutor, x.clases.join('\n'), x.actividades.join('\n'), x.total, (x.comisiones || []).join('\n')]));
+    const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = [5, 30, 12, 26, 11, 12, 12, 14, 60, 40, 10, 40].map(w => ({ wch: w }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Planta docente');
     XLSX.writeFile(wb, 'Planta_docente_' + $('pt-jor').value + '.xlsx');
   });
@@ -3811,6 +3952,7 @@ function campoDocente(h) {
   h = normH(h);
   if (!h) return null;
   if (/distributivo|detalle/.test(h)) return 'distributivo';
+  if (/magisterio/.test(h)) return 'fechaMagisterio'; // v4.38
   if (/ingreso|fecha/.test(h)) return 'fechaIngreso';
   if (/jornada.*tutor|tutor.*jornada/.test(h)) return 'tutorJornada';
   if (/paralelo.*tutor|tutor.*paralelo/.test(h)) return 'tutorParalelo';
@@ -3844,7 +3986,7 @@ function leerExcelDocentes(file) {
       }
       if (hi < 0) throw new Error('No se encontró la fila de títulos. El archivo debe tener al menos las columnas "Nombres" y "Apellidos".');
       const val = (row, k) => mapa[k] === undefined ? '' : String(row[mapa[k]] == null ? '' : row[mapa[k]]).trim();
-      const campos = ['cedula', 'titulo', 'nombres', 'apellidos', 'correo', 'jornada', 'carga', 'asignaturas', 'grados', 'paralelos', 'esTutor', 'tutorGrado', 'tutorParalelo', 'tutorJornada', 'optativas', 'distributivo', 'fechaIngreso'];
+      const campos = ['cedula', 'titulo', 'nombres', 'apellidos', 'correo', 'jornada', 'carga', 'asignaturas', 'grados', 'paralelos', 'esTutor', 'tutorGrado', 'tutorParalelo', 'tutorJornada', 'optativas', 'distributivo', 'fechaIngreso', 'fechaMagisterio'];
       const filas = [];
       for (let i = hi + 1; i < aoa.length; i++) {
         if (!aoa[i].some(v => String(v).trim() !== '')) continue;
@@ -3887,12 +4029,12 @@ function descargarCredenciales() {
 function plantillaDocentes() {
   if (typeof XLSX === 'undefined') return toast('No se pudo cargar el generador de Excel.', 'err');
   const ws = XLSX.utils.aoa_to_sheet([
-    ['Cédula', 'Título', 'Nombres', 'Apellidos', 'Correo', 'Jornada', 'Carga horaria', 'Asignaturas', 'Años / cursos', 'Paralelos', 'Tutor', 'Curso tutoría', 'Paralelo tutoría', 'Jornada tutoría', 'Optativas', 'Distributivo detallado', 'Fecha de ingreso'],
-    ['0102030405', 'Lic.', 'Ana María', 'Pérez López', 'ana.perez@correo.com', 'Matutina', 25, 'Docente de Aula', '5° Básica Media', 'A', 'SI', '5° Básica Media', 'A', 'Matutina', '', '5° Básica Media – A – Docente de Aula', '2015-09-01'],
+    ['Cédula', 'Título', 'Nombres', 'Apellidos', 'Correo', 'Jornada', 'Carga horaria', 'Asignaturas', 'Años / cursos', 'Paralelos', 'Tutor', 'Curso tutoría', 'Paralelo tutoría', 'Jornada tutoría', 'Optativas', 'Distributivo detallado', 'Fecha de ingreso', 'Fecha de ingreso al magisterio'],
+    ['0102030405', 'Lic.', 'Ana María', 'Pérez López', 'ana.perez@correo.com', 'Matutina', 25, 'Docente de Aula', '5° Básica Media', 'A', 'SI', '5° Básica Media', 'A', 'Matutina', '', '5° Básica Media – A – Docente de Aula', '2015-09-01', '2010-05-03'],
     ['0106070809', 'Mgs.', 'Juan', 'Mora Ruiz', '', 'Ambas', 30, 'Matemática; Física; Orientación Vocacional y Profesional', '9° Básica Superior; 1° Bachillerato', 'A; B', 'NO', '', '', '', 'Redacción creativa',
-      'Matutina – 9° Básica Superior – A – Matemática; Matutina – 9° Básica Superior – B – Orientación Vocacional y Profesional; Vespertina – 1° Bachillerato – A – Física', '2020-04-15']
+      'Matutina – 9° Básica Superior – A – Matemática; Matutina – 9° Básica Superior – B – Orientación Vocacional y Profesional; Vespertina – 1° Bachillerato – A – Física', '2020-04-15', '']
   ]);
-  ws['!cols'] = [12, 8, 16, 18, 24, 10, 8, 40, 34, 10, 6, 18, 10, 12, 22, 70, 14].map(w => ({ wch: w }));
+  ws['!cols'] = [12, 8, 16, 18, 24, 10, 8, 40, 34, 10, 6, 18, 10, 12, 22, 70, 14, 16].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Docentes');
   XLSX.writeFile(wb, 'plantilla_docentes.xlsx');
 }
@@ -4099,8 +4241,9 @@ function cumCortes() {
   // v4.27: el corte se elige por número (1, 2, 3): sirve para las dos jornadas y para cursos con cortes propios (3° BGU)
   if ($('cum-jor') && S.ses.rol === 'RECTORA' && ![...$('cum-jor').options].some(o => o.value === 'Ambas')) $('cum-jor').insertAdjacentHTML('beforeend', '<option value="Ambas">Ambas jornadas</option>');
   if ($('cum-gra') && !$('cum-gra').options.length) { cumGrados(); $('cum-par').innerHTML = opts(S.cat.paralelos, '', 'Todos'); }
-  if ($('cum-corte-w')) $('cum-corte-w').classList.toggle('hidden', $('cum-modo').value === 'TRIMESTRE' || ($('cum-ver') && $('cum-ver').value === 'PLANIF'));
-  if ($('cum-modo')) $('cum-modo').disabled = $('cum-ver') && $('cum-ver').value === 'PLANIF';
+  const verP = $('cum-ver') && $('cum-ver').value !== 'CALIF'; // v4.38: planificaciones, proyectos y refuerzo se miden por trimestre
+  if ($('cum-corte-w')) $('cum-corte-w').classList.toggle('hidden', $('cum-modo').value === 'TRIMESTRE' || verP);
+  if ($('cum-modo')) $('cum-modo').disabled = verP;
   if ($('cum-doc') && $('cum-doc').options.length < 2) $('cum-doc').innerHTML = '<option value="">Todos</option>' + (S.cat.docentes || []).filter(d => d.estado !== 'INACTIVO').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(d => `<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join(''); // v4.37
 }
 function cumGrados() {
@@ -4114,7 +4257,32 @@ async function genSeguimiento() {
 }
 async function genCumplimiento() {
   const f = { jornada: $('cum-jor').value, nivel: $('cum-niv').value, grado: $('cum-gra').value, paralelo: $('cum-par').value, trimestre: Number($('cum-trim').value), modo: $('cum-modo').value, corteNum: Number($('cum-corte').value), ver: $('cum-ver').value, idDocente: $('cum-doc').value };
-  await run(async () => mostrarReporte(await apiT('apiReporte', 'cumplimiento', f)));
+  await run(async () => { const r = await apiT('apiReporte', 'cumplimiento', f); S.cum = { r, f }; pintarNotifCum(); mostrarReporte(r); });
+}
+// v4.38: avisar por correo los pendientes del informe de cumplimiento (queda en la Auditoría con el detalle)
+function pintarNotifCum() {
+  const w = $('cum-not'); if (!w || !S.cum) return;
+  const { r, f } = S.cum, ver = f.ver || 'CALIF', puede = !(S.cat.bloqueos || []).includes('SEG_CORREO');
+  const pend = x => ver === 'CALIF' ? x.estado !== 'COMPLETO' : (x.estado === 'S' || x.estado === 'O');
+  const docs = {}; r.filas.filter(pend).forEach(x => { const d = docs[x.idDocente] = docs[x.idDocente] || { id: x.idDocente, nombre: x.docente, n: 0 }; d.n++; });
+  const l = Object.values(docs).filter(d => d.id).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), av = r.avisos || {};
+  if (!l.length) { w.innerHTML = '<div class="mt-2 p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">✅ Sin pendientes en este informe.</div>'; return; }
+  const tit = { CALIF: 'calificaciones', PLANIF: 'planificaciones (también se avisa a su coordinador/a)', PROY: 'planificación de proyectos', REF: 'planificación del refuerzo' }[ver];
+  w.innerHTML = `<div class="mt-2 border border-amber-300 bg-amber-50 rounded-2xl p-2 space-y-1"><div class="font-black">✉️ Notificar pendientes de ${tit}</div>
+    <div class="max-h-56 overflow-y-auto bg-white border rounded-xl"><table class="w-full planilla text-[11px]"><thead class="bg-slate-50"><tr><th><input type="checkbox" onchange="document.querySelectorAll('.cn-chk').forEach(c => c.checked = this.checked)"></th><th class="text-left">Docente</th><th>Pend.</th><th>Último aviso</th></tr></thead><tbody>
+    ${l.map(d => { const a = av[d.nombre]; return `<tr><td><input type="checkbox" class="cn-chk" value="${esc(d.id)}"></td><td style="text-align:left">${esc(d.nombre)}</td><td class="font-bold text-amber-700">${d.n}</td><td class="text-[10px]">${a ? esc(String(a.ultimo).slice(0, 16)) + ' <span class="text-slate-500">(' + a.n + ' aviso' + (a.n > 1 ? 's' : '') + ')</span>' : '<span class="text-slate-400">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+    ${puede ? `<textarea id="cn-nota" class="inp" rows="2" placeholder="Nota adicional para el correo (opcional)"></textarea>
+    <button onclick="notificarCum()" class="btn btn-warn w-full">✉️ Notificar a los seleccionados</button>
+    <p class="text-[10px] text-slate-500">Cada docente recibe solo lo suyo. Si sigue pendiente, puede volver a avisar otro día: cada aviso queda en la Auditoría con su fecha.</p>` : '<p class="text-[11px] text-slate-500">El envío por correo está bloqueado por el Administrador.</p>'}</div>`;
+}
+async function notificarCum() {
+  const ids = [...document.querySelectorAll('.cn-chk:checked')].map(x => x.value);
+  if (!ids.length) return toast('Seleccione al menos un docente.', 'err');
+  if (!confirm('¿Enviar el aviso de pendientes a ' + ids.length + ' docente(s)?')) return;
+  await run(async () => {
+    const r = await apiT('apiNotificarPendientes', S.cum.f, ids, $('cn-nota').value); toast(r.mensaje, 'ok');
+    const r2 = await apiT('apiReporte', 'cumplimiento', S.cum.f); S.cum.r = r2; pintarNotifCum();
+  });
 }
 
 // ============================================================================
@@ -4140,8 +4308,8 @@ async function consultaCursoDoc(anual) {
 //    antes podía mostrarse la lista de un corte y guardarse en otro.
 // 2) Si hay calificaciones escritas sin guardar, se pide confirmación antes de cambiar de planilla o salir.
 S.plSeq = 0; S.sucio = false;
-document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#pl-area')) S.sucio = true; });
-document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#pl-area')) S.sucio = true; });
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#pl-area') && e.target.type !== 'file') S.sucio = true; });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#pl-area') && e.target.type !== 'file') S.sucio = true; }); // v4.38: elegir un archivo no es un cambio sin grabar
 window.addEventListener('beforeunload', e => { if (S.sucio) { e.preventDefault(); e.returnValue = ''; } });
 function seguirSinGuardar() {
   if (!S.sucio) return true;
@@ -4333,21 +4501,54 @@ function renderAsistPPE(d) {
     ${d.fecha ? `<div class="flex flex-wrap items-center gap-2 mb-2"><label class="lbl m-0">Sesión del</label><select class="inp" style="width:auto" onchange="S.ppeFecha=this.value;plCargar()">${d.sesiones.filter(x => x.pasada).slice().reverse().map(x => `<option value="${x.fecha}" ${x.fecha === d.fecha ? 'selected' : ''}>${fm(x.fecha)}${x.registrada ? ' ✔' : ' · sin registrar'}</option>`).join('')}</select>
       ${d.editable ? '<button onclick="todosPPE()" class="btn btn-sec py-1">✅ Todos asistieron</button>' : ''}<span class="text-[11px] text-slate-500">Registradas: ${d.sesiones.filter(x => x.registrada).length} de ${d.sesiones.filter(x => x.pasada).length} sesiones ya realizadas.</span></div>`
       : `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">Aún no hay sesiones realizadas (la primera es el ${d.sesiones[0] ? fm(d.sesiones[0].fecha) : '—'}).</div>`}
-    <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-violet-50"><tr><th>N°</th><th class="text-left min-w-[180px]">Estudiante</th>${d.grupo.paralelos.length > 1 ? '<th>Par.</th>' : ''}<th>Asistencia del día</th><th>Asist.</th><th>F. just.</th><th>F. injust.</th><th>Nota</th><th>Estado</th></tr></thead><tbody>
+    <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-violet-50"><tr><th>N°</th><th class="text-left min-w-[180px]">Estudiante</th>${d.grupo.paralelos.length > 1 ? '<th>Par.</th>' : ''}<th>Asistencia del día</th><th>Asist.</th><th>F. just.</th><th>F. injust.</th><th>Nota</th><th>Estado</th><th title="Entrega de la bitácora (una sola entrega al final del año). Solo se anota: no cambia la nota.">Bitácora ${d.editable ? '<div><label class="text-[9px] font-normal"><input type="checkbox" onchange="bitacoraPPETodos(this.checked)"> todos</label></div>' : ''}</th></tr></thead><tbody>
     ${d.estudiantes.map((e, i) => `<tr><td>${i + 1}</td><td class="font-semibold text-left">${nomEst(e)}</td>${d.grupo.paralelos.length > 1 ? `<td>${esc(e.paralelo)}</td>` : ''}<td class="whitespace-nowrap">${d.fecha ? ['A', 'F', 'J'].map(k => btn(i, k, e.marca === k)).join(' ') : '—'}</td>
-      <td>${e.asis}</td><td>${e.fj}</td><td class="font-bold ${e.fi > 8 ? 'text-red-700' : ''}">${e.fi}</td><td class="font-black">${e.nota === '' ? (e.reg ? '—' : '') : e.nota}</td><td class="font-black text-[11px] ${col(e)}">${esc(e.estado)}${e.reg && e.fi > 8 ? '<div class="text-[9px] font-normal">no cumple el puntaje mínimo</div>' : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="text-slate-400">Sin estudiantes.</td></tr>'}</tbody></table></div>`;
+      <td>${e.asis}</td><td>${e.fj}</td><td class="font-bold ${e.fi > 8 ? 'text-red-700' : ''}">${e.fi}</td><td class="font-black">${e.nota === '' ? (e.reg ? '—' : '') : e.nota}</td><td class="font-black text-[11px] ${col(e)}">${esc(e.estado)}${e.reg && e.fi > 8 ? '<div class="text-[9px] font-normal">no cumple el puntaje mínimo</div>' : ''}</td>
+      <td><label class="flex items-center justify-center gap-1 text-[10px] font-bold ${e.bitacora ? 'text-emerald-700' : 'text-red-700'}" id="pb-l-${i}"><input type="checkbox" id="pb-${i}" ${e.bitacora ? 'checked' : ''} ${d.editable ? '' : 'disabled'} onchange="bitacoraPPE(${i}, this.checked)"> <span id="pb-t-${i}">${e.bitacora ? 'Entregó' : 'Falta'}</span></label></td></tr>`).join('') || '<tr><td colspan="9" class="text-slate-400">Sin estudiantes.</td></tr>'}</tbody></table></div>`;
   $('pl-acciones').innerHTML = (d.editable ? '<button onclick="guardarAsistPPE()" class="btn btn-primary">💾 Guardar asistencia en Drive</button> ' : '') + `<button onclick="regAsisPPE('${esc(d.grupo.id)}','${esc(d.grupo.jornada)}')" class="btn btn-sec">📋 Registro de asistencia (todas las sesiones)</button>`;
+}
+// v4.38: planificación del proyecto (la sube el responsable) y del refuerzo (la sube el docente). Al volver a subir se reemplaza.
+S.px = [];
+function planXBox(tipo, o, ref) {
+  const k = S.px.push(Object.assign({ tipo }, ref)) - 1, hoy = (S.cat.hoy || new Date().toISOString().slice(0, 10));
+  const venc = o.estado === 'S' && o.limite && hoy > o.limite, puede = (tipo === 'REF' || (o.esResp && o.enCurso !== false)) && o.estado !== 'A';
+  const lk = o.info ? `<a href="javascript:void(0)" onclick="verPlanif('${esc(o.info.id)}')" class="text-sky-700 underline font-semibold">${esc(o.info.archivo)}</a> <small class="text-slate-500">(${esc(o.info.fecha)}${o.info.fueraPlazo ? ' · fuera de plazo' : ''})</small>` : '';
+  return `<div id="px-box-${k}" class="border-2 border-dashed ${o.estado === 'S' || o.estado === 'O' ? 'border-amber-400 bg-amber-50' : 'border-violet-300 bg-violet-50'} rounded-xl p-2 mb-2 text-[11px] space-y-1">
+    <div class="flex flex-wrap items-center gap-2"><b>📤 ${tipo === 'PROY' ? 'Planificación del proyecto' : 'Planificación del refuerzo pedagógico'}</b>${o.texto ? ' · ' + esc(o.texto) : ''}
+      · <span class="${venc ? 'text-red-700 font-bold' : ''}">${o.limite ? 'Fecha límite: ' + esc(o.limite) + (venc ? ' (vencida)' : '') : 'Sin fecha límite'}</span>
+      ${tipo === 'PROY' ? '· La sube: ' + esc(o.respTxt || '') + (o.esResp ? ' <b class="text-emerald-700">(usted)</b>' : '') : ''} · ${revBadge(o.estado, o.estado === 'O' && o.info ? o.info.obs : '')}</div>
+    ${lk ? '<div>' + lk + '</div>' : ''}
+    ${puede ? `<div class="flex flex-wrap items-center gap-2"><input type="file" id="px-f-${k}" class="text-[10px] max-w-[220px]"><button onclick="subirPlanX(${k})" class="btn btn-warn py-0.5">📤 ${o.info ? 'Subir de nuevo (reemplaza)' : 'Subir planificación'}</button><span class="text-[10px] text-slate-500">Máx. 10 MB · queda por revisar en Vicerrectorado</span></div>` : (tipo === 'PROY' && !o.esResp ? '<div class="text-[10px] text-slate-500">Cuando el responsable la suba, cuenta como entregada para todo el equipo del proyecto.</div>' : '')}</div>`;
+}
+async function subirPlanX(k) {
+  const it = S.px[k], f = ($('px-f-' + k) || {}).files ? $('px-f-' + k).files[0] : null;
+  if (!f) return toast('Seleccione el archivo.', 'err');
+  if (f.size > 10 * 1024 * 1024) return toast('El archivo supera 10 MB.', 'err');
+  const datos = await new Promise((ok, err) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1]); rd.onerror = err; rd.readAsDataURL(f); });
+  const arch = { nombre: f.name, mime: f.type, datos };
+  await run(async () => {
+    const r = it.tipo === 'PROY' ? await apiT('apiSubirPlanProyecto', it.clave, arch) : await apiT('apiSubirPlanRefuerzo', it.ctx, arch);
+    toast(r.mensaje, 'ok');
+    try { S.cat.avisos = (await apiT('apiCatalogos')).avisos || S.cat.avisos; } catch (e) { /* nada */ }
+    if (it.desde === 'misplan') return cargarMisPlanif();
+    if (!S.sucio) plCargar(); else { const b = $('px-box-' + k); if (b) b.insertAdjacentHTML('beforeend', '<div class="font-bold text-emerald-700">✔ Subida. Guarde sus calificaciones para actualizar la pantalla.</div>'); }
+  });
 }
 function marcaPPE(i, k) {
   const e = S.pl.data.estudiantes[i]; e.marca = e.marca === k ? '' : k; S.sucio = true;
   ['A', 'F', 'J'].forEach(x => { const b = $('pm-' + i + '-' + x); b.className = 'px-2 py-1 rounded-lg text-[11px] font-bold border ' + (e.marca === x ? PPE_M[x][2] + ' text-white' : 'bg-white text-slate-600'); });
 }
+function bitacoraPPE(i, v) { // v4.38: entrega de bitácora (solo se anota)
+  const e = S.pl.data.estudiantes[i]; e.bitacora = !!v; e.bitCambio = true; S.sucio = true;
+  $('pb-t-' + i).textContent = v ? 'Entregó' : 'Falta'; $('pb-l-' + i).className = 'flex items-center justify-center gap-1 text-[10px] font-bold ' + (v ? 'text-emerald-700' : 'text-red-700');
+}
+function bitacoraPPETodos(v) { S.pl.data.estudiantes.forEach((e, i) => { if ($('pb-' + i)) { $('pb-' + i).checked = v; bitacoraPPE(i, v); } }); }
 function todosPPE() { S.pl.data.estudiantes.forEach((e, i) => { if (!e.marca) marcaPPE(i, 'A'); }); }
 async function guardarAsistPPE() {
-  const d = S.pl.data, m = {}; d.estudiantes.forEach(e => { m[e.id] = e.marca || ''; });
+  const d = S.pl.data, m = {}, b = {}; d.estudiantes.forEach(e => { m[e.id] = e.marca || ''; if (e.bitCambio) b[e.id] = !!e.bitacora; });
   const sin = d.estudiantes.filter(e => !e.marca).length;
   if (sin && !confirm(sin + ' estudiante(s) sin marcar. ¿Guardar de todos modos?')) return;
-  await run(async () => { const r = await apiT('apiGuardarAsistPPE', plCtx(), d.fecha, m); toast(r.mensaje, 'ok'); S.sucio = false; plCargar(); });
+  await run(async () => { const r = await apiT('apiGuardarAsistPPE', plCtx(), d.fecha, m, b); toast(r.mensaje, 'ok'); S.sucio = false; plCargar(); });
 }
 async function regAsisPPE(id, j) { await run(async () => mostrarReporte(await apiT('apiReporte', 'ppe_asis', { idGrupo: id, jornada: j }))); }
 function recalcLectura(i) {
@@ -4708,6 +4909,7 @@ function renderRefuerzo(d) {
   $('pl-area').innerHTML = `<div class="text-[11px] text-slate-600 mb-2 bg-sky-50 border border-sky-200 rounded-xl p-2 space-y-0.5">
       <div><b>Refuerzo pedagógico – Art. 10 del Acuerdo 82-A.</b> Se listan solo los ${d.totalAlerta} estudiante(s) con alerta temprana en este corte.</div>
       <div>Registre las calificaciones de los aportes del refuerzo. El sistema los <b>promedia con ${P.refModo === 'CORTE' ? 'el promedio del corte (que cuenta como una nota)' : 'las calificaciones iniciales de los demás trabajos del corte'}</b>${P.refModo === 'CORTE' ? '. Ej.: (5,66 + 7 + 6) ÷ 3 = 6,22' : '. Ej.: (5 + 6 + 6 + 7 + 6) ÷ 5 = 6,00'}; el resultado es de hasta <b>${f2(P.topeRef)}</b> y nunca baja el promedio anterior. Ese promedio final reemplaza al del corte dentro de la <b>evaluación formativa (${P.pf}%)</b> del trimestre.</div></div>
+    ${d.planRef ? planXBox('REF', d.planRef, { ctx: plCtx() }) : ''}
     <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-sky-50">${th}</thead><tbody>${rows}</tbody></table></div>`;
   $('pl-area').oninput = $('pl-area').onchange = ev => { const m = String(ev.target.id).match(/^rf-(\d+)-/); if (m) recalcRef(Number(m[1])); };
   d.estudiantes.forEach((e, i) => recalcRef(i));
@@ -4953,10 +5155,12 @@ function mostrarReporte(r) {
     // v4.32: Participación Estudiantil – nota por asistencia
     const datos = ficha([['Jornada', F.jornada], ['Curso', curso], ['Grupo', r.grupo], r.docente ? ['Docente de PPE', r.docente] : null, r.tutor ? ['Docente tutor/a', r.tutor] : null,
       ['Sesiones', `${r.sesionesHasta} realizadas de ${r.sesiones} en el año${r.final ? '' : ' (nota parcial)'}`],
-      ['Resumen', `${r.resumen.aprobados} aprobados · ${r.resumen.noAprobados} no aprobados · ${r.resumen.pendientes} sin registros`]]);
-    const filas = r.filas.map((x, i) => `<tr class="${x.estado === 'NO APROBADO' ? 'alerta' : ''}"><td class="c">${i + 1}</td><td>${esc(x.cedula)}</td><td>${esc(x.nombres)}</td><td class="c">${x.reg}</td><td class="c">${x.asis}</td><td class="c">${x.fj}</td><td class="c b">${x.fi}</td><td class="c b">${x.nota === '' ? (x.reg ? 'No cumple' : '—') : x.nota}</td><td class="c b">${esc(x.estado)}</td></tr>`);
+      ['Resumen', `${r.resumen.aprobados} aprobados · ${r.resumen.noAprobados} no aprobados · ${r.resumen.pendientes} sin registros`],
+      ['Bitácora', r.resumen.sinBitacora ? `${r.resumen.sinBitacora} estudiante(s) sin bitácora` : 'Todos entregaron la bitácora']]);
+    const filas = r.filas.map((x, i) => `<tr class="${x.estado === 'NO APROBADO' ? 'alerta' : ''}"><td class="c">${i + 1}</td><td>${esc(x.cedula)}</td><td>${esc(x.nombres)}</td><td class="c">${x.reg}</td><td class="c">${x.asis}</td><td class="c">${x.fj}</td><td class="c b">${x.fi}</td><td class="c b">${x.nota === '' ? (x.reg ? 'No cumple' : '—') : x.nota}</td><td class="c b">${esc(x.estado)}</td><td class="c b" style="${x.bitacora ? '' : 'color:#b91c1c'}">${x.bitacora ? '✔' : 'Falta bitácora'}</td></tr>`);
     h = encabezado(r, 'Participación Estudiantil (PPE) – asistencia y calificación', `Nota según las faltas injustificadas del año: ${r.tabla.join(' · ')} · más de 8 → no cumple con el puntaje mínimo. Aprueba con 7/10 (Art. 7). No forma parte de la boleta.`) + datos +
-      tabla(['N°', 'Cédula', 'Estudiante', 'Sesiones registradas', 'Asistencias', 'Faltas justificadas', 'Faltas injustificadas', 'Nota', 'Estado'], filas);
+      tabla(['N°', 'Cédula', 'Estudiante', 'Sesiones registradas', 'Asistencias', 'Faltas justificadas', 'Faltas injustificadas', 'Nota', 'Estado', 'Bitácora'], filas) +
+      '<div style="font-size:9px;margin-top:3px">La bitácora se entrega una vez al final del año; si falta, se anota, pero no cambia la nota ni la aprobación.</div>';
   } else if (r.tipo === 'ppe_asis') {
     const fc = f => f.slice(8, 10) + '/' + f.slice(5, 7), mk = { A: '•', F: 'F', J: 'J' };
     const filas = r.filas.map((x, i) => `<tr><td class="c">${i + 1}</td><td style="white-space:nowrap">${esc(x.nombres)}</td>${x.marcas.map(m => `<td class="c" style="font-size:8px;${m === 'F' ? 'color:#b91c1c;font-weight:bold' : ''}">${mk[m] || ''}</td>`).join('')}<td class="c b">${x.fi}</td><td class="c">${x.fj}</td><td class="c b">${x.nota === '' ? '—' : x.nota}</td><td class="c" style="font-size:8px">${esc(x.estado)}</td></tr>`);
@@ -5095,6 +5299,17 @@ function mostrarReporte(r) {
     h = encabezado(r, 'Cumplimiento de planificaciones – ' + r.trimestre + '° trimestre', 'Jornada ' + F.jornada + (r.docente ? ' · Docente: ' + r.docente : '')) +
       ficha([['Total', r.resumen.total], ['Aprobadas', r.resumen.aprobadas], ['Por revisar', r.resumen.porRevisar], ['Con observaciones', r.resumen.observadas], ['Sin subir', r.resumen.sinSubir]]) +
       tabla(['N°', 'Docente', 'Asignatura y año', 'Coordinación', 'Estado', 'Archivo', 'Observaciones'], r.filas.map((x, i) => `<tr class="${x.estado === 'S' || x.estado === 'O' ? 'alerta' : ''}"><td class="c">${i + 1}</td><td>${esc(x.docente)}</td><td>${esc(x.unidad)}</td><td style="font-size:9px">${esc(x.coordinacion)}</td><td class="c b">${et[x.estado]}</td><td style="font-size:9px">${esc(x.archivo)}</td><td style="font-size:9px">${esc(x.obs)}</td></tr>`));
+  } else if (r.tipo === 'cumplimiento' && (r.ver === 'PROY' || r.ver === 'REF')) {
+    // v4.38: planificación de proyectos (la sube el responsable; cuenta para todo el equipo) y del refuerzo de alertas tempranas
+    const et = { A: 'Aprobada', P: 'Por revisar', O: 'Con observaciones', S: 'Sin subir' }, P = r.ver === 'PROY', av = r.avisos || {};
+    h = encabezado(r, (P ? 'Cumplimiento: planificación de proyectos interdisciplinarios' : 'Cumplimiento: planificación del refuerzo de alertas tempranas') + ' – ' + r.trimestre + '° trimestre', 'Jornada ' + F.jornada + (r.docente ? ' · Docente: ' + r.docente : '')) +
+      ficha([['Total', r.resumen.total], ['Aprobadas', r.resumen.aprobadas], ['Por revisar', r.resumen.porRevisar], ['Con observaciones', r.resumen.observadas], ['Sin subir', r.resumen.sinSubir + (r.resumen.vencidas ? ' (' + r.resumen.vencidas + ' con plazo vencido)' : '')], ['Subidas fuera de plazo', r.resumen.fueraPlazo]]) +
+      tabla(['N°', 'Docente', P ? 'Proyecto' : 'Asignatura, curso y corte', P ? 'La sube' : 'Alertas', 'Fecha límite', 'Estado', 'Archivo', 'Último aviso'], r.filas.map((x, i) => { const a = av[x.docente];
+        return `<tr class="${x.estado === 'S' || x.estado === 'O' ? 'alerta' : ''}"><td class="c">${i + 1}</td><td>${esc(x.docente)}</td><td>${esc(x.unidad)}</td><td class="${P ? '' : 'c'}">${P ? esc(x.responsable) + (x.esResp ? ' <b>(él/ella)</b>' : '') : x.alertas}</td><td class="c">${esc(x.limite || '—')}</td>
+        <td class="c b">${x.estado === 'S' ? (x.vencido ? 'Sin subir – plazo vencido' : 'Sin subir') : et[x.estado] + (P && x.estado !== 'S' ? ' (subió: ' + esc(x.subio) + ')' : '')}${x.fueraPlazo ? '<div style="font-size:8px">fuera de plazo (' + x.dias + ' día/s)</div>' : ''}${x.obs ? '<div style="font-size:8px">' + esc(x.obs) + '</div>' : ''}</td>
+        <td style="font-size:9px">${esc(x.archivo || '')}${x.fecha ? '<br>' + esc(x.fecha) : ''}</td><td style="font-size:9px">${a ? esc(String(a.ultimo).slice(0, 16)) + ' (' + a.n + ')' : '—'}</td></tr>`; })) +
+      `<div style="font-size:9px;margin-top:3px">${P ? 'La planificación del proyecto la sube el responsable designado por Vicerrectorado y cuenta como entregada para todo el equipo del proyecto.' : 'La planificación del refuerzo la sube el docente de cada asignatura y curso con estudiantes en alerta temprana en el corte.'}</div>` +
+      firmas([[F.jornada === 'Ambas' ? r.inst.rectora : (r.vicerrector || r.inst.rectora), F.jornada === 'Ambas' || !r.vicerrector ? 'Rectora' : 'Vicerrector/a – Jornada ' + F.jornada]]) + norma(r);
   } else if (r.tipo === 'proyectos') {
     const n2 = v => v === '' || v == null ? '' : Number(v).toFixed(2), sob = { DISCIPLINAR: 'disciplinar', CONJUNTA: 'conjunta', PROMEDIO: 'promedio' };
     const fl = F._txt || '';
@@ -5268,9 +5483,9 @@ function mostrarReporte(r) {
       firmas([[r.tutor, 'Docente tutor/a', 'REALIZADO'], vice(r)]) + norma(r);
   } else if (r.tipo === 'nomina') {
     orient = 'landscape';
-    const filas = r.filas.map((e, n) => `<tr><td class="c">${n + 1}</td><td>${esc(e.cedula)}</td><td>${esc(e.nombres)}</td><td>${esc(e.jornada)}</td><td>${esc(e.grado)} - ${esc(e.paralelo)}</td><td class="c">${esc(e.repetidor)}</td><td>${esc(e.origen)}</td><td>${esc(e.nee)}</td><td class="c">${esc(e.nap)}</td><td>${esc(e.representante)}</td><td>${esc(e.telefono)}</td></tr>`);
+    const filas = r.filas.map((e, n) => `<tr><td class="c">${n + 1}</td><td>${esc(e.cedula)}</td><td>${esc(e.nombres)}</td><td>${esc(e.jornada)}</td><td>${esc(e.grado)} - ${esc(e.paralelo)}</td><td class="c">${esc(e.repetidor)}</td><td>${esc(e.origen)}</td><td>${esc(e.nee)}</td><td class="c">${esc(e.nap)}</td><td>${esc(e.representante)}</td><td>${esc(e.telefono)}</td><td class="c">${esc(e.fechaIngreso || '')}</td></tr>`);
     h = encabezado(r, 'Nómina de estudiantes matriculados', `Jornada: ${F.jornada === 'Ambas' || !F.jornada ? 'Todas' : F.jornada} · Curso: ${F.grado || 'Todos'} · Paralelo: ${F.paralelo || 'Todos'}`) +
-      tabla(['N°', 'Cédula', 'Apellidos y nombres', 'Jornada', 'Curso', 'Repetidor', 'Origen', 'NEE', 'NAP', 'Representante', 'Teléfono'], filas) +
+      tabla(['N°', 'Cédula', 'Apellidos y nombres', 'Jornada', 'Curso', 'Repetidor', 'Origen', 'NEE', 'NAP', 'Representante', 'Teléfono', 'Ingreso'], filas) +
       firmas([[r.inst.rectora, 'Rectora'], ['', 'Secretaría']]) + norma(r);
   }
   // v4.8: las boletas se imprimen en A5 vertical; los demás informes siguen en A4
