@@ -412,6 +412,7 @@
           <div><label class="lbl">Estado</label><select id="rv-est" class="inp" onchange="pintarRevPlan()"><option value="">Todos</option><option value="P">⏳ Por revisar</option><option value="O">↩️ Con observaciones</option><option value="A">✅ Aprobadas</option><option value="S">— Sin subir</option></select></div>
           <button onclick="imprimirRevPlan()" class="btn btn-sec">🖨️ Informe</button></div>
         <div id="rv-res" class="text-[11px]"></div></div>
+      <div id="rv-apl" class="space-y-2"></div>
       <div id="rv-area" class="space-y-2"></div>
     </div>
 
@@ -1514,7 +1515,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.38';
+const VERSION_CLIENTE = '4.39';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1655,7 +1656,7 @@ const TAB_FUN = { notproy: 'INFORMES', revplan: 'PLAN_REVISION', ppe: 'PPE_GRUPO
 const SUB_FUN = { ppea: 'D_PPE', proy: 'D_PROYECTO', trans: 'D_PROYECTO', mej: 'D_MEJORA', form: 'D_FORMATIVA', ref: 'D_REFUERZO', sum: 'D_SUMATIVA', ini: 'D_DESTREZAS', items: 'D_DESTREZAS', obst: 'D_INFORMES', aia: 'D_CUALITATIVA', lec: 'D_CUALITATIVA', opt: 'D_CUALITATIVA', ovp: 'D_CUALITATIVA', asis: 'D_ASISTENCIA', just: 'D_ASISTENCIA', efb: 'D_EFB' };
 const esRect = () => S.ses && S.ses.rol === 'RECTORA';
 // ---- v4.18: "Solo ver" asignado por el Administrador: la pestaña se muestra sin botones de guardar (el servidor también lo impide) ----
-const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE|abrirRevPlan|vaciar|notificar|comunicado|subirPlanX|cambiarCarpeta|carpetaPrincipal|bitacoraPPE/i; // v4.38
+const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE|abrirRevPlan|vaciar|notificar|comunicado|subirPlanX|cambiarCarpeta|carpetaPrincipal|bitacoraPPE|solicitarApertura|resolverApertura/i; // v4.38 · v4.39
 function enLectura(tab) { return (S.cat && (S.cat.lectura || []).includes(TAB_FUN[tab])); }
 function aplicarLectura() {
   if (!S.cat || !(S.cat.lectura || []).length) return;
@@ -2745,10 +2746,12 @@ async function cargarPlanif() {
   await run(async () => {
     const l = S.misCoord = await apiT('apiMisCoordinaciones', S.pfTrim || '');
     const T = S.pfTrim = l.length ? l[0].trimestre : (S.pfTrim || 1);
-    $('pf-area').innerHTML = (l.length ? `<div class="card flex flex-wrap items-center gap-2"><label class="lbl m-0">Trimestre de la planificación</label><select id="pf-trim" class="inp" style="width:auto" onchange="S.pfTrim=Number(this.value);cargarPlanif()">${[1, 2, 3].map(t => `<option value="${t}" ${t === T ? 'selected' : ''}>${t}° trimestre</option>`).join('')}</select><span class="text-[11px] text-slate-500">Los archivos se guardan en la subcarpeta del trimestre.</span></div>` : '') + (l.length ? l.map((c, ci) => `<div class="card space-y-2"><div class="font-black text-xs">📂 ${esc(c.texto)}${c.fechaLimite ? ' · fecha límite ' + esc(c.fechaLimite) : ''} · <span class="${c.entregados === c.docentes.length ? 'text-emerald-700' : 'text-amber-700'}">${c.entregados}/${c.docentes.length} docentes con planificación del ${c.trimestre}° trimestre</span></div>
+    const colT = ['', '#0369a1', '#7c3aed', '#047857'][T] || '#0369a1'; // v4.39: el trimestre elegido se ve grande y en color
+    $('pf-area').innerHTML = (l.length ? `<div class="card flex flex-wrap items-center gap-3" style="border:3px solid ${colT}"><label class="lbl m-0">Trimestre de la planificación</label><select id="pf-trim" class="inp" style="width:auto" onchange="S.pfTrim=Number(this.value);cargarPlanif()">${[1, 2, 3].map(t => `<option value="${t}" ${t === T ? 'selected' : ''}>${t}° trimestre</option>`).join('')}</select>
+      <span class="px-4 py-2 rounded-2xl text-white font-black text-base" style="background:${colT}">📌 Está subiendo al ${T}.º TRIMESTRE</span><span class="text-[11px] text-slate-500">Los archivos se guardan en la subcarpeta del trimestre. Pasada la fecha límite, la subida se cierra: pida la apertura a Vicerrectorado.</span></div>` : '') + (l.length ? l.map((c, ci) => `<div class="card space-y-2"><div class="font-black text-xs">📂 ${esc(c.texto)}${c.fechaLimite ? ' · fecha límite ' + esc(c.fechaLimite) : ''} · <span class="${c.entregados === c.docentes.length ? 'text-emerald-700' : 'text-amber-700'}">${c.entregados}/${c.docentes.length} docentes con planificación del ${c.trimestre}° trimestre</span></div>
       <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-orange-50"><tr><th class="text-left">Docente</th><th class="text-left">Asignatura y año · archivo · revisión · subir (${c.trimestre}° T)</th><th>Avance</th></tr></thead><tbody>
-      ${c.docentes.map((d, di) => `<tr><td style="text-align:left;vertical-align:top" class="font-semibold">${esc(d.nombre)}</td>
-        <td style="text-align:left">${unidadesPlan(d, c.trimestre, (u, ui) => `<td class="whitespace-nowrap"><input type="file" id="pf-f-${ci}-${di}-${ui}" class="text-[10px] max-w-[170px]"><button onclick="subirPlanif(${ci},${di},${ui})" class="btn btn-warn py-0.5">📤</button></td>`)}
+      ${c.docentes.map((d, di) => `<tr><td style="text-align:left;vertical-align:top" class="font-semibold">${esc(d.nombre)}${botonApertura(ci, di)}</td>
+        <td style="text-align:left">${unidadesPlan(d, c.trimestre, (u, ui) => celdaSubirPlan(ci, di, ui, u, c.trimestre))}
           ${d.entregas.some(e => e.trimestre !== c.trimestre || e.key === '||') ? `<details class="text-[10px] text-slate-500"><summary class="cursor-pointer">Otros archivos</summary>${d.entregas.filter(e => e.trimestre !== c.trimestre || e.key === '||').map(e => (e.trimestre ? e.trimestre + '° T' : 'General') + (e.asignatura ? ' · ' + esc(e.asignatura + ' ' + e.grado) : '') + ': <a href="javascript:void(0)" onclick="verPlanif(\'' + esc(e.id) + '\')" class="text-sky-700 underline">' + esc(e.archivo) + '</a>').join('<br>')}</details>` : ''}</td>
         <td class="font-black ${d.entregado ? 'text-emerald-700' : 'text-amber-700'}">${d.subidas}/${d.unidades.length}</td></tr>`).join('') || '<tr><td colspan="3" class="text-slate-400">Ningún docente coincide con su área / subnivel.</td></tr>'}</tbody></table></div></div>`).join('')
       : '<div class="card text-xs text-slate-500">No tiene coordinaciones asignadas.</div>');
@@ -2774,7 +2777,25 @@ async function cargarRevPlan(cambioTrim) {
     const r = S.rv = await apiT('apiRevisionPlan', { jornada: j, trimestre: cambioTrim || S.rvT ? $('rv-trim').value : '', tipo: $('rv-tipo') ? $('rv-tipo').value : '' });
     S.rvT = true; $('rv-trim').value = String(r.trimestre);
     pintarRevPlan();
+    try { S.apl = await apiT('apiAperturasPlanif'); pintarAperturas(); } catch (e) { $('rv-apl').innerHTML = ''; }
   });
+}
+// v4.39: solicitudes de apertura (pasada la fecha límite) – las resuelve Vicerrectorado de la jornada
+function pintarAperturas() {
+  const a = S.apl; if (!a) return;
+  const tp = { PLANIF: '📤 Planificación', PROY: '🧩 Proyecto', REF: '📑 Refuerzo' }, est = { APROBADA: 'text-emerald-700', NEGADA: 'text-red-700' };
+  $('rv-apl').innerHTML = `<div class="card space-y-2 ${a.pendientes.length ? 'border-2 border-amber-400' : ''}"><h3 class="font-black text-sm">🔓 Solicitudes de apertura (${a.pendientes.length})</h3>
+    <p class="text-[11px] text-slate-500">Pasada la fecha límite, la subida se cierra. El coordinador (o el docente responsable del proyecto o del refuerzo) pide la apertura; al aprobar, solo se abre lo solicitado hasta la fecha indicada. Las correcciones de planificaciones observadas se abren solas por unos días.</p>
+    ${a.pendientes.length ? `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla text-[11px]"><thead class="bg-amber-50"><tr><th>Fecha</th><th>Tipo</th><th class="text-left">Solicita</th><th class="text-left">Qué</th><th class="text-left">Motivo</th><th>Abrir hasta</th><th class="text-left">Observación</th><th></th></tr></thead><tbody>
+      ${a.pendientes.map(x => `<tr><td class="text-[10px]">${esc(x.fecha.slice(0, 16))}</td><td>${tp[x.tipo] || esc(x.tipo)}</td><td style="text-align:left">${esc(x.solicita)}</td><td style="text-align:left">${esc(x.detalle)}</td><td style="text-align:left">${esc(x.motivo)}</td>
+        <td><input type="date" id="apl-h-${esc(x.id)}" class="inp py-0.5" style="width:auto" value="${esc(a.sugerido)}"></td><td><input id="apl-o-${esc(x.id)}" class="inp py-0.5" placeholder="(opcional)"></td>
+        <td class="whitespace-nowrap"><button onclick="resolverApertura('${esc(x.id)}', true)" class="btn btn-ok py-0.5">✅ Aprobar</button> <button onclick="resolverApertura('${esc(x.id)}', false)" class="btn bg-red-50 text-red-700 border border-red-200 py-0.5">✖ Negar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="text-[11px] text-emerald-700 font-bold">✅ No hay solicitudes pendientes.</p>'}
+    ${a.resueltas.length ? `<details class="text-[11px]"><summary class="cursor-pointer font-bold">Resueltas recientemente (${a.resueltas.length})</summary><table class="w-full planilla text-[10.5px] mt-1"><tbody>${a.resueltas.map(x => `<tr><td>${esc(x.fecha.slice(0, 10))}</td><td style="text-align:left">${esc(x.detalle)}</td><td class="font-bold ${est[x.estado] || ''}">${esc(x.estado)}${x.hasta ? ' hasta ' + esc(x.hasta) : ''}</td><td style="text-align:left">${esc(x.resuelto || '')}${x.obs ? ' · ' + esc(x.obs) : ''}</td></tr>`).join('')}</tbody></table></details>` : ''}</div>`;
+}
+async function resolverApertura(id, aprobar) {
+  const h = ($('apl-h-' + id) || {}).value, o = ($('apl-o-' + id) || {}).value;
+  if (!aprobar && !confirm('¿Negar esta solicitud de apertura?')) return;
+  await run(async () => { const r = await apiT('apiResolverApertura', id, aprobar, h, o); toast(r.mensaje, 'ok'); S.apl = await apiT('apiAperturasPlanif'); pintarAperturas(); });
 }
 function pintarRevPlan() {
   const r = S.rv; if (!r) return;
@@ -2822,7 +2843,8 @@ function pintarConfAdmin38(c) {
         <select id="ca-rec" class="inp" style="width:auto"><option value="SI" ${rc.activo ? 'selected' : ''}>Encendido</option><option value="NO" ${rc.activo ? '' : 'selected'}>Apagado</option></select></div>
       <div class="border rounded-xl p-2 space-y-1"><div class="font-bold">📅 Aviso al ingresar y plazos</div>
         <label class="flex items-center gap-2">Mostrar las fechas de los próximos <input id="ca-recd" type="number" min="1" max="30" class="inp" style="width:70px" value="${c.recDias}"> días</label>
-        <label class="flex items-center gap-2">Planificación del refuerzo: hasta <input id="ca-refd" type="number" min="0" max="60" class="inp" style="width:70px" value="${c.refPlanDias}"> día(s) después del cierre del corte</label></div></div>
+        <label class="flex items-center gap-2">Planificación del refuerzo: hasta <input id="ca-refd" type="number" min="0" max="60" class="inp" style="width:70px" value="${c.refPlanDias}"> día(s) después del cierre del corte</label>
+        <label class="flex items-center gap-2">Planificación con observaciones: se puede subir la corrección <input id="ca-corr" type="number" min="0" max="60" class="inp" style="width:70px" value="${c.corrDias}"> día(s) después de la observación (aunque ya pasó la fecha límite)</label></div></div>
     <div class="border rounded-xl p-2"><div class="font-bold">🗂️ Tipos de actividad del Cronograma escolar que generan recordatorio</div>
       <div class="text-[10px] text-slate-500 mb-1">Inicio y fin de trimestre, cierre de cortes, fechas de planificaciones y de proyectos salen solos del sistema. Aquí puede sumar tipos del cronograma (por ejemplo «Entrega de informes»). El cronograma solo se lee.</div>
       ${c.cronoErr ? `<div class="text-red-700 font-bold">${esc(c.cronoErr)}</div>` : (c.cronoTipos.length ? `<div class="grid sm:grid-cols-2 gap-x-4 gap-y-1">${c.cronoTipos.map(t => `<label class="flex items-center justify-between gap-2"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(t.color)}"></i> ${esc(t.nombre)}</span>
@@ -2830,7 +2852,7 @@ function pintarConfAdmin38(c) {
 }
 async function guardarConfAdmin38() {
   const mapa = {}; document.querySelectorAll('.ca-ct').forEach(x => { if (x.value) mapa[x.dataset.t] = x.value; });
-  const x = { carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, cronoMapa: mapa };
+  const x = { carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, corrDias: $('ca-corr').value, cronoMapa: mapa };
   await run(async () => { const r = await apiT('apiGuardarConfAdmin', x); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
 }
 async function guardarConfAdmin() {
@@ -2930,12 +2952,36 @@ async function cargarMisPlanif() {
     $('mp-area').innerHTML = pxHtml + $('mp-area').innerHTML;
   });
 }
+// v4.39: celda de subida según el plazo (abierto, corrección, apertura o cerrado)
+function celdaSubirPlan(ci, di, ui, u, T) {
+  const pz = u.plazo || { abierto: true }, nota = pz.correccion ? `<div class="text-[9px] text-violet-700 font-bold">✏️ Corrección abierta hasta ${esc(pz.hasta)}</div>` : (pz.apertura ? `<div class="text-[9px] text-emerald-700 font-bold">🔓 Apertura hasta ${esc(pz.hasta)}</div>` : (pz.limite ? `<div class="text-[9px] text-slate-500">Fecha límite: ${esc(pz.limite)}</div>` : ''));
+  if (!pz.abierto) return `<td class="text-[10px] font-bold text-red-700 whitespace-nowrap">🔒 Plazo vencido (${esc(pz.limite)})</td>`;
+  return `<td class="whitespace-nowrap"><input type="file" id="pf-f-${ci}-${di}-${ui}" class="text-[10px] max-w-[170px]"><button onclick="subirPlanif(${ci},${di},${ui})" class="btn btn-warn py-0.5">📤 Subir al ${T}.º T</button>${nota}</td>`;
+}
+function botonApertura(ci, di) {
+  const c = S.misCoord[ci], d = c.docentes[di], cerradas = d.unidades.filter(u => u.plazo && !u.plazo.abierto);
+  if (!cerradas.length) return '';
+  if (cerradas.some(u => u.plazo.solicitud === 'PENDIENTE')) return '<div class="text-[10px] text-amber-700 font-bold mt-1">⏳ Apertura solicitada: espera respuesta de Vicerrectorado</div>';
+  const neg = (cerradas.find(u => u.plazo.negada) || {}).plazo;
+  return `${neg ? `<div class="text-[9px] text-red-700">Solicitud anterior negada: ${esc(neg.negada)}</div>` : ''}<button onclick="solicitarApertura('PLANIF', { idCoord: '${esc(c.id)}', idDoc: '${esc(d.id)}', trimestre: ${c.trimestre} })" class="btn btn-sec py-0.5 mt-1 text-[10px]">🔓 Solicitar apertura</button>`;
+}
+async function solicitarApertura(tipo, x) {
+  const m = prompt('Motivo de la solicitud de apertura (lo verá Vicerrectorado):');
+  if (!m || !m.trim()) return;
+  await run(async () => { const r = await apiT('apiSolicitarApertura', Object.assign({ tipo, motivo: m }, x)); toast(r.mensaje, 'ok'); if (tipo === 'PLANIF') cargarPlanif(); else if ($('mp-area') && !$('tab-misplan').classList.contains('hidden')) cargarMisPlanif(); else if (!S.sucio) plCargar(); });
+}
 async function subirPlanif(ci, di, ui) {
   const c = S.misCoord[ci], d = c.docentes[di], u = d.unidades[ui || 0], f = $('pf-f-' + ci + '-' + di + '-' + (ui || 0)).files[0];
   if (!f) return toast('Seleccione el archivo.', 'err');
   if (f.size > 10 * 1024 * 1024) return toast('El archivo supera 10 MB.', 'err');
+  // v4.39: si esa asignatura y año tiene observaciones en otro trimestre, se pregunta si es la corrección de ese trimestre
+  let T = c.trimestre;
+  for (const o of (u.obsOtros || [])) {
+    if (confirm(`Esta planificación (${u.texto}) tiene OBSERVACIONES en el ${o.trimestre}.º trimestre${o.obs ? ': «' + o.obs + '»' : ''}.\n\n¿Es la corrección del ${o.trimestre}.º trimestre?\n\nAceptar = subir al ${o.trimestre}.º trimestre · Cancelar = no es la corrección`)) { T = o.trimestre; break; }
+  }
+  if (!confirm(`Se subirá «${f.name}» al ${T}.º TRIMESTRE.\n${u.texto} – ${d.nombre}\n\n¿Continuar?`)) return;
   const datos = await new Promise((ok, err) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1]); rd.onerror = err; rd.readAsDataURL(f); });
-  await run(async () => { const r = await apiT('apiSubirPlanificacion', c.id, d.id, { nombre: f.name, mime: f.type, datos, trimestre: c.trimestre, unidad: u.key }); toast(r.mensaje, 'ok'); cargarPlanif(); });
+  await run(async () => { const r = await apiT('apiSubirPlanificacion', c.id, d.id, { nombre: f.name, mime: f.type, datos, trimestre: T, unidad: u.key }); toast(r.mensaje, 'ok'); cargarPlanif(); });
 }
 
 // ---- Cronograma escolar (vinculado) ----
@@ -4511,13 +4557,15 @@ function renderAsistPPE(d) {
 S.px = [];
 function planXBox(tipo, o, ref) {
   const k = S.px.push(Object.assign({ tipo }, ref)) - 1, hoy = (S.cat.hoy || new Date().toISOString().slice(0, 10));
-  const venc = o.estado === 'S' && o.limite && hoy > o.limite, puede = (tipo === 'REF' || (o.esResp && o.enCurso !== false)) && o.estado !== 'A';
+  const venc = o.estado === 'S' && o.limite && hoy > o.limite, esMio = tipo === 'REF' || (o.esResp && o.enCurso !== false), pz = o.plazo || { abierto: true }, puede = esMio && o.estado !== 'A' && pz.abierto; // v4.39: plazo
   const lk = o.info ? `<a href="javascript:void(0)" onclick="verPlanif('${esc(o.info.id)}')" class="text-sky-700 underline font-semibold">${esc(o.info.archivo)}</a> <small class="text-slate-500">(${esc(o.info.fecha)}${o.info.fueraPlazo ? ' · fuera de plazo' : ''})</small>` : '';
   return `<div id="px-box-${k}" class="border-2 border-dashed ${o.estado === 'S' || o.estado === 'O' ? 'border-amber-400 bg-amber-50' : 'border-violet-300 bg-violet-50'} rounded-xl p-2 mb-2 text-[11px] space-y-1">
     <div class="flex flex-wrap items-center gap-2"><b>📤 ${tipo === 'PROY' ? 'Planificación del proyecto' : 'Planificación del refuerzo pedagógico'}</b>${o.texto ? ' · ' + esc(o.texto) : ''}
       · <span class="${venc ? 'text-red-700 font-bold' : ''}">${o.limite ? 'Fecha límite: ' + esc(o.limite) + (venc ? ' (vencida)' : '') : 'Sin fecha límite'}</span>
       ${tipo === 'PROY' ? '· La sube: ' + esc(o.respTxt || '') + (o.esResp ? ' <b class="text-emerald-700">(usted)</b>' : '') : ''} · ${revBadge(o.estado, o.estado === 'O' && o.info ? o.info.obs : '')}</div>
     ${lk ? '<div>' + lk + '</div>' : ''}
+    ${pz.correccion && puede ? `<div class="text-[10px] text-violet-700 font-bold">✏️ Corrección abierta hasta ${esc(pz.hasta)}</div>` : (pz.apertura && puede ? `<div class="text-[10px] text-emerald-700 font-bold">🔓 Apertura de Vicerrectorado hasta ${esc(pz.hasta)}</div>` : '')}
+    ${esMio && o.estado !== 'A' && !pz.abierto ? `<div class="flex flex-wrap items-center gap-2"><span class="font-bold text-red-700">🔒 Plazo vencido el ${esc(pz.limite)}</span>${pz.solicitud === 'PENDIENTE' ? '<span class="font-bold text-amber-700">⏳ Apertura solicitada: espera respuesta de Vicerrectorado</span>' : `${pz.negada ? `<span class="text-[10px] text-red-700">Solicitud anterior negada: ${esc(pz.negada)}</span>` : ''}<button onclick="solicitarApertura('${tipo}', { clave: '${esc(tipo === 'PROY' ? ref.clave : o.clave)}' })" class="btn btn-sec py-0.5">🔓 Solicitar apertura</button>`}</div>` : ''}
     ${puede ? `<div class="flex flex-wrap items-center gap-2"><input type="file" id="px-f-${k}" class="text-[10px] max-w-[220px]"><button onclick="subirPlanX(${k})" class="btn btn-warn py-0.5">📤 ${o.info ? 'Subir de nuevo (reemplaza)' : 'Subir planificación'}</button><span class="text-[10px] text-slate-500">Máx. 10 MB · queda por revisar en Vicerrectorado</span></div>` : (tipo === 'PROY' && !o.esResp ? '<div class="text-[10px] text-slate-500">Cuando el responsable la suba, cuenta como entregada para todo el equipo del proyecto.</div>' : '')}</div>`;
 }
 async function subirPlanX(k) {
