@@ -383,7 +383,7 @@
 
     <!-- PLANIFICACIONES (coordinadores de área / subnivel) -->
     <div id="tab-planif" class="tab hidden space-y-3">
-      <div class="card space-y-1"><h3 class="font-black text-sm">📤 Subir planificaciones</h3>
+      <div class="card space-y-1"><h3 class="font-black text-sm">📂 Coordinación: subir las planificaciones de sus docentes</h3>
         <p class="text-[11px] text-slate-500">Aparecen solo los docentes que usted coordina. Puede subir varios archivos por docente (máximo 10 MB cada uno); se guardan en la carpeta de Drive indicada por Rectorado, en una subcarpeta con el nombre del docente y, dentro, la del trimestre (v4.31).</p></div>
       <div id="pf-area" class="space-y-3"></div>
     </div>
@@ -895,8 +895,8 @@
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px]"><span id="dm-corte" class="font-black"></span><span id="dm-aqui" class="text-slate-600"></span></div></div>
       <div class="card space-y-3">
         <div class="flex flex-wrap justify-between items-center gap-2">
-          <div><h3 class="font-black text-sm">📝 Registro de calificaciones</h3>
-            <p class="text-[11px] text-slate-500">Solo se muestran su jornada, años de básica, paralelos y asignaturas asignados.</p></div>
+          <div><h3 id="pl-tit" class="font-black text-sm">📝 Registro de calificaciones</h3>
+            <p id="pl-subtit" class="text-[11px] text-slate-500">Solo se muestran su jornada, años de básica, paralelos y asignaturas asignados.</p></div>
           <div class="flex gap-2 items-center">
             <span id="pl-tutor" class="hidden px-2.5 py-1 rounded-full bg-purple-100 text-purple-900 font-black text-[11px]">⭐ Tutor/a de este curso y jornada</span>
             <span id="pl-bloqueo" class="px-2.5 py-1 rounded-full font-black text-[11px]"></span>
@@ -1515,7 +1515,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.39';
+const VERSION_CLIENTE = '4.40';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1626,7 +1626,7 @@ function iniciarApp() {
   $('b-rol').textContent = S.ses.cargo + (S.ses.rol === 'DOCENTE' ? ' · ' + S.ses.jornada : '');
   $('b-cambiarol').classList.toggle('hidden', !(S.roles && S.roles.length > 1));
   const R = S.ses.rol;
-  let tabs = R === 'DOCENTE' ? [['planilla', '📝 Mis calificaciones']].concat(S.cat.coordinador ? [['planif', '📤 Planificaciones']] : [], [['misplan', '📂 Mis planificaciones']], S.cat.perfil && S.cat.perfil.esTutor ? [['casos', '📁 Casos de seguimiento']] : [], [['crono', '📅 Cronograma escolar']])
+  let tabs = R === 'DOCENTE' ? [['planilla', '📝 Mis calificaciones']].concat(S.cat.coordinador ? [['planif', '📂 Coordinación']] : [], [['misplan', '📂 Mis planificaciones']], S.cat.perfil && S.cat.perfil.esTutor ? [['casos', '📁 Casos de seguimiento']] : [], [['crono', '📅 Cronograma escolar']])
     : R === 'ADMINISTRADOR' ? [['permisos', '🛡️ Permisos y herramientas'], ['institucion', '🏫 Institución'], ['crono', '📅 Cronograma escolar']]
     : R === 'RECTORA' ? [['estudiantes', '🎒 Estudiantes'], ['docentes', '👨‍🏫 Docentes'], ['optativas', '🎓 Optativas BGU'], ['periodos', '📅 Fechas, cortes y bloqueos'], ['informes', '📊 Informes'], ['seguimiento', '⚠️ Seguimiento y cumplimiento'], ['casos', '📁 Seguimiento de casos'], ['inasistencias', '🚨 Inasistencias'], ['efb', '🎓 Evaluación final de Bachillerato'], ['malla', '📋 Distributivo'], ['consulta', '📖 Consulta de calificaciones'], ['proyectos', '🧩 Proyectos interdisciplinarios'], ['mejoras', '📝 Mejoras'], ['correcciones', '✏️ Correcciones'], ['cierretrim', '🔒 Cierre de trimestre'], ['institucion', '🏫 Institución'], ['cierre', '🎓 Cierre del año']]
     : esInspeccion() ? [['inasistencias', '🚨 Inasistencias y justificaciones'], ['crono', '📅 Cronograma escolar']]
@@ -2466,11 +2466,29 @@ function infoTrimIni() {
   const n = Math.round((new Date(p.cierre + 'T12:00:00') - new Date(h + 'T12:00:00')) / 86400000);
   return `<span class="${n <= 3 ? 'text-red-700 animate-pulse' : 'text-emerald-800'}">🧩 ${t}° trimestre abierto hasta el ${fm(p.cierre)} · ${n === 0 ? 'HOY se cierra' : n === 1 ? 'se cierra mañana' : 'faltan ' + n + ' días'}</span>`;
 }
+// v4.40: el recuadro de selección se titula según lo que se registra y muestra el corte solo donde se usa
+const usaCorteSub = () => !esIni($('pl-gra').value) && ['form', 'ref'].includes(S.sub);
+const PL_TIT = {
+  asis: ['🗓️ Registro de asistencia', 'Registre la asistencia de su clase por fecha. Solo se muestran su jornada, años de básica, paralelos y asignaturas asignados.'],
+  just: ['🗓️ Justificación de faltas', 'Las faltas que justifica el tutor valen para todas las asignaturas de ese día.'],
+  ppea: ['🙋 Registro de asistencia – Participación Estudiantil', 'Una sesión por semana: marque quién asistió. La nota sale de las faltas injustificadas del año.'],
+  cond: ['⭐ Registro de comportamiento', 'Comportamiento de cada estudiante en el trimestre (tutor/a).'],
+  obst: ['⭐ Observaciones del tutor', 'Observación de cada estudiante para la boleta del trimestre.'],
+  efb: ['🎓 Evaluación final de Bachillerato', 'Registro del tutor/a de 3.º de Bachillerato.']
+};
+function plVistaSub() {
+  if (!$('pl-tit')) return;
+  const t = PL_TIT[S.sub] || [esIni($('pl-gra').value) ? '📝 Registro de calificaciones – Inicial / Preparatoria' : '📝 Registro de calificaciones', 'Solo se muestran su jornada, años de básica, paralelos y asignaturas asignados.'];
+  $('pl-tit').textContent = t[0]; $('pl-subtit').textContent = t[1];
+  $('pl-corte-w').classList.toggle('hidden', !usaCorteSub());
+  if (!S.cat.bloqueo && $('pl-bloqueo')) $('pl-bloqueo').textContent = usaCorteSub() ? '🟢 Registro según fechas de corte' : '🟢 Registro según fechas del trimestre';
+}
 function pintarMenuDoc() {
   const subs = S.plSubs || [], has = k => subs.find(x => x[0] === k), acc = S.menuAcc = [], add = f => { acc.push(f); return acc.length - 1; };
   const it = (t, f, sel) => ({ t, i: add(f), sel });
+  plVistaSub();
   const cs = esIni($('pl-gra').value) ? [] : infoCortesMenu(), ab = cs.find(c => c.est === 'abierto');
-  if (esIni($('pl-gra').value)) $('dm-corte').innerHTML = infoTrimIni(); else
+  if (esIni($('pl-gra').value) || !usaCorteSub()) $('dm-corte').innerHTML = infoTrimIni(); else // v4.40: sin corte → estado del trimestre
   $('dm-corte').innerHTML = ab ? `<span class="${ab.dias <= 3 ? 'text-red-700 animate-pulse' : 'text-emerald-800'}">⚠️ ${esc(ab.nombre)} de ${cs.length} abierto · ${ab.dias === 0 ? 'HOY se cierra' : ab.dias === 1 ? 'se cierra mañana' : 'faltan ' + ab.dias + ' días'} (cierra el ${esc(ab.txt.match(/\d\d\/\d\d/) ? ab.txt.match(/\d\d\/\d\d/)[0] : '')})</span>`
     : (cs.length ? '<span class="text-amber-800">📅 No hay un corte abierto hoy (registro de insumos cerrado)</span>' : '');
   const lbl = (subs.find(x => x[0] === S.sub) || [])[1] || '', cAct = cs.find(c => c.id === $('pl-corte').value);
@@ -2496,10 +2514,7 @@ function pintarMenuDoc() {
   if (tut.length) g.push({ t: '⭐ Tutoría', c: '#6d28d9', items: tut });
   const inf = (S.plInf || []).map((x, n) => [x, n]).filter(([x]) => !infTut(x)).map(([x, n]) => it(x[1], () => { const b = $('pl-informes').querySelectorAll('button')[n]; if (b) b.click(); }));
   if (inf.length) g.push({ t: '📄 Informes', c: '#475569', items: inf });
-  g.push({ t: '📂 Planificaciones', c: '#9a3412', items: ((S.cat.bloqueos || []).includes('MIS_PLANIF') ? [] : [it('📂 Ver mis planificaciones por trimestre', () => irTab('misplan'))]).concat([it('📤 Subir planificación del proyecto / del refuerzo', () => irTab('misplan'))]) }); // v4.31 · v4.38
-  if (S.cat.coordinador) g.push({ t: '📂 Coordinación', c: '#c2410c', items: [it('📤 Subir planificaciones de mis docentes', () => irTab('planif')), it('✅ Ver qué docentes ya entregaron', () => irTab('planif'))] });
-  g.push({ t: '📅 Cronograma escolar', c: '#0e7490', items: [it('Ver cronograma', () => irTab('crono'))] });
-  if (S.cat.enlaceFormatos) g.push({ t: '📁 Plantillas y formatos', c: '#047857', items: [it('Abrir plantillas y formatos institucionales', () => window.open(S.cat.enlaceFormatos, '_blank', 'noopener'))] }); // v4.27.4
+  // v4.40: Planificaciones, Coordinación, Cronograma escolar y Plantillas y formatos están en las pestañas de arriba (no se repiten aquí)
   $('dm-menu').innerHTML = g.map((x, n) => `<div class="dm-grupo"><button class="dm-btn" style="background:${x.c}" onclick="dmAbrir(${n}, event)">${x.t} ▾</button>
     <div class="dm-panel hidden" id="dm-p-${n}">${x.items.map(y => `<button class="dm-item ${y.sel ? 'dm-sel' : ''}" onclick="dmIr(${y.i})">${y.sel ? '✔ ' : ''}${esc(y.t)}</button>`).join('')}</div></div>`).join('');
 }
@@ -4389,7 +4404,7 @@ function plCambio(cargar) {
   $('pl-asig').onchange = () => plCambio(true);
   $('pl-asig-box').classList.toggle('hidden', esIni(g) && asigs.length <= 1 && asigs[0] === 'Destrezas (Docente de Aula)'); // v4.28: ECA / EF en Preparatoria eligen su asignatura
   cargarCortes('pl-corte', $('pl-jor').value, $('pl-trim').value, $('pl-corte').value, $('pl-gra').value);
-  $('pl-corte-w').classList.toggle('hidden', esIni(g)); // v4.30: Inicial y Preparatoria no usan cortes
+  plVistaSub(); // v4.30: Inicial y Preparatoria no usan cortes · v4.40: el corte solo en insumos formativos y refuerzo
   if (!S.cat.bloqueo && $('pl-bloqueo')) $('pl-bloqueo').textContent = esIni(g) ? '🟢 Registro según fechas del trimestre' : '🟢 Registro según fechas de corte';
   const tutor = pf.esTutor && pf.tutorGrado === g && pf.tutorParalelo === p && pf.jornadas.includes($('pl-jor').value) && (!pf.tutorJornada || pf.tutorJornada === $('pl-jor').value);
   S.pl.tutor = tutor;
