@@ -590,6 +590,7 @@
             <option value="REPETIDOR">Repetidores</option><option value="NEE">Con NEE</option><option value="NAP">Estudiantes NAP</option></select></div>
           <div><label class="lbl">Desde</label><input id="seg-desde" type="date" class="inp"></div>
           <div><label class="lbl">Hasta</label><input id="seg-hasta" type="date" class="inp"></div>
+          <div><label class="lbl">Detalle</label><select id="seg-det" class="inp"><option value="">Resumido (asignatura y promedio del corte)</option><option value="SI">Detallado (insumo por insumo y refuerzo)</option></select></div>
           <div><label class="lbl">Año / curso (opcional)</label><select id="seg-gra" class="inp"></select></div>
           <div><label class="lbl">Paralelo (opcional)</label><select id="seg-par" class="inp"></select></div>
         </div>
@@ -763,11 +764,21 @@
       <div class="card space-y-2"><h3 class="font-black text-sm">⚙️ Carpetas, comunicados y recordatorios (solo Administrador)</h3>
         <div id="ca38" class="text-xs space-y-2"><p class="text-slate-400">Cargando…</p></div>
         <button onclick="guardarConfAdmin38()" class="btn btn-ok">💾 Guardar estas opciones</button></div>
-      <div class="card space-y-2"><h3 class="font-black text-sm">🧾 Auditoría del sistema (solo lectura)</h3>
+      <!-- v4.41: traslado de calificaciones entre cortes (solo Administrador, materia por materia) -->
+      <div class="card space-y-2"><h3 class="font-black text-sm">🔁 Trasladar calificaciones de corte (solo Administrador)</h3>
+        <p class="text-[11px] text-slate-500">Para cuando un docente registró sus insumos en el corte o trimestre equivocado. Se hace solo cuando usted lo decide, del docente que elija y <b>materia por materia</b> (le pregunta antes de cada una). Cada fila se respalda, el cambio queda en el Historial de calificaciones y en la Auditoría, y se recalcula la nota trimestral.</p>
+        <div class="flex flex-wrap gap-2 items-end text-xs"><div><label class="lbl">Docente</label><select id="tr-doc" class="inp" style="min-width:260px" onchange="trasladoMaterias()"><option value="">— Pulse «Cargar» —</option></select></div>
+          <div><label class="lbl">Corte de origen (donde están ahora)</label><select id="tr-ori" class="inp" onchange="trasladoMaterias()"></select></div>
+          <button onclick="trasladoCargar()" class="btn btn-sec">🔄 Cargar</button></div>
+        <div id="tr-area" class="text-xs"></div></div>
+      <div class="card space-y-2"><h3 class="font-black text-sm">🧾 Auditoría del sistema: qué se hizo y qué se cambió</h3>
         <div class="flex flex-wrap gap-2 items-end text-xs"><div><label class="lbl">Desde</label><input id="au-des" type="date" class="inp"></div><div><label class="lbl">Hasta</label><input id="au-has" type="date" class="inp"></div>
-          <div><label class="lbl">Usuario</label><input id="au-us" class="inp" style="width:140px"></div><div><label class="lbl">Acción</label><select id="au-ac" class="inp"><option value="">Todas</option></select></div>
-          <div><label class="lbl">Texto</label><input id="au-tx" class="inp" style="width:160px"></div>
-          <button onclick="cargarAuditoria()" class="btn btn-sec">🔎 Buscar</button><button onclick="imprimirAuditoria()" class="btn btn-sec">🖨️ Imprimir</button></div>
+          <div><label class="lbl">Usuario</label><input id="au-us" class="inp" style="width:140px"></div>
+          <div><label class="lbl">Categoría</label><select id="au-cat" class="inp"><option value="">Todas</option></select></div>
+          <div><label class="lbl">Acción</label><select id="au-ac" class="inp"><option value="">Todas</option></select></div>
+          <div><label class="lbl">Texto</label><input id="au-tx" class="inp" style="width:160px" placeholder="docente, curso, estudiante…"></div>
+          <label class="flex items-center gap-1 pb-2"><input id="au-cam" type="checkbox"> Incluir cambios de calificaciones (antes → después)</label>
+          <button onclick="cargarAuditoria()" class="btn btn-sec">🔎 Buscar</button><button onclick="imprimirAuditoria()" class="btn btn-sec">🖨️ Imprimir informe</button><button onclick="excelAuditoria()" class="btn btn-sec">📊 Excel</button></div>
         <div id="au-area" class="text-[11px]"></div></div>
       <div class="card space-y-2"><h3 class="font-black text-sm">⚡ Velocidad del sistema</h3>
         <p class="text-[11px] text-slate-500">Tiempos del servidor por acción en las últimas horas (sin datos personales) y limpieza de filas y columnas vacías al final de las hojas. La limpieza nunca borra datos.</p>
@@ -908,8 +919,9 @@
           <div><label class="lbl">3. Paralelo</label><select id="pl-par" class="inp" onchange="plCambio(true)"></select></div>
           <div id="pl-asig-box"><label class="lbl">4. Asignatura</label><select id="pl-asig" class="inp" onchange="plCargar()"></select></div>
           <div><label class="lbl">5. Trimestre</label><select id="pl-trim" class="inp" onchange="plCambio(true)"></select></div>
-          <div id="pl-corte-w"><label class="lbl">6. Corte de alerta</label><select id="pl-corte" class="inp" onchange="plCargar()"></select></div>
+          <div id="pl-corte-w"><label class="lbl">6. Corte de alerta</label><select id="pl-corte" class="inp" onchange="plTrimGrande(); plCargar()"></select></div>
         </div>
+        <div id="pl-trim-big"></div>
         <div id="pl-corte-info"></div><div id="pl-avisos"></div>
         <div id="pl-subs" class="flex flex-wrap gap-1"></div>
         <div id="pl-dist" class="hidden text-[11px] rounded-xl px-3 py-2 mt-1"></div>
@@ -1409,7 +1421,7 @@ function jornadasDir(conAmbas) {
 // Si se publica FUERA de Google (GitHub Pages, Netlify…) usa la URL /exec de abajo:
 // así funciona con cualquier cuenta de Google abierta en el navegador, o sin ninguna.
 // ============================================================================
-const API_URL = 'https://script.google.com/macros/s/AKfycbxB6LknJLZI8kniGwR05HsYuzIktpK0iRsPz8sZky5ruAeca45rzth4WAPuaN17yZk9/exec';
+const API_URL = 'PEGUE_AQUI_LA_URL_EXEChttps://script.google.com/macros/s/AKfycbxB6LknJLZI8kniGwR05HsYuzIktpK0iRsPz8sZky5ruAeca45rzth4WAPuaN17yZk9/exec';
 const EN_APPS_SCRIPT = typeof google !== 'undefined' && google.script && google.script.run;
 function errorApi(m, ko) {
   m = String(m || 'Error de conexión').replace(/^Error:\s*/, '');
@@ -1469,7 +1481,9 @@ function confirmarGuardado(fn, ctx) {
   if (sub) c.asignatura = '';
   const corte = c.corteId ? (S.cat.periodos.find(p => p.id === c.corteId) || {}).nombre : '';
   const r = distCoincide(c);
-  const txt = `Va a guardar: ${FN_GUARDA_DOC[fn]}\n\n${c.jornada || ''} · ${c.grado || ''} · Paralelo ${c.paralelo || ''}${c.asignatura ? ' · ' + c.asignatura : ''}${c.trimestre ? ' · ' + c.trimestre + '° trimestre' : ''}${corte ? ' (' + corte + ')' : ''}${c.fecha ? ' · fecha ' + c.fecha : ''}`
+  const T = Number(c.trimestre || 0), tHoy = (S.cat.periodos || []).filter(p => p.tipo === 'TRIMESTRE' && p.inicio && p.cierre && p.inicio <= S.cat.hoy && S.cat.hoy <= p.cierre && (p.jornada === 'Ambas' || p.jornada === c.jornada)).map(p => Number(p.trimestre))[0];
+  const cab = T ? `📌 ¿GUARDAR EN EL ${T}.º TRIMESTRE${corte ? ' – ' + corte.toUpperCase() : ''}?\n${tHoy && tHoy !== T ? '⚠️ ATENCIÓN: el trimestre en curso es el ' + tHoy + '.º\n' : ''}\n` : ''; // v4.41
+  const txt = cab + `Va a guardar: ${FN_GUARDA_DOC[fn]}\n\n${c.jornada || ''} · ${c.grado || ''} · Paralelo ${c.paralelo || ''}${c.asignatura ? ' · ' + c.asignatura : ''}${c.trimestre ? ' · ' + c.trimestre + '° trimestre' : ''}${corte ? ' (' + corte + ')' : ''}${c.fecha ? ' · fecha ' + c.fecha : ''}`
     + '\n\n¿Es correcto?';
   return confirm(txt);
 }
@@ -1515,7 +1529,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.40';
+const VERSION_CLIENTE = '4.41';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1656,7 +1670,7 @@ const TAB_FUN = { notproy: 'INFORMES', revplan: 'PLAN_REVISION', ppe: 'PPE_GRUPO
 const SUB_FUN = { ppea: 'D_PPE', proy: 'D_PROYECTO', trans: 'D_PROYECTO', mej: 'D_MEJORA', form: 'D_FORMATIVA', ref: 'D_REFUERZO', sum: 'D_SUMATIVA', ini: 'D_DESTREZAS', items: 'D_DESTREZAS', obst: 'D_INFORMES', aia: 'D_CUALITATIVA', lec: 'D_CUALITATIVA', opt: 'D_CUALITATIVA', ovp: 'D_CUALITATIVA', asis: 'D_ASISTENCIA', just: 'D_ASISTENCIA', efb: 'D_EFB' };
 const esRect = () => S.ses && S.ses.rol === 'RECTORA';
 // ---- v4.18: "Solo ver" asignado por el Administrador: la pestaña se muestra sin botones de guardar (el servidor también lo impide) ----
-const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE|abrirRevPlan|vaciar|notificar|comunicado|subirPlanX|cambiarCarpeta|carpetaPrincipal|bitacoraPPE|solicitarApertura|resolverApertura/i; // v4.38 · v4.39
+const RX_ACCION = /guardar|corregir|formCorr|agregar|quitar|eliminar|importar|asignar|autorizar|anular|cerrar|reabrir|toggleBloqueo|nuevo|abrirEstudiante|abrirDocente|reset|respald|recalcular|revisarDuplicados|generarCortes|darBaja|reactivar|editar|registrar|confirmarBaja|cierreGuardar|activar|fechasCoord|subirPlanif|marcaPPE|todosPPE|abrirRevPlan|vaciar|notificar|comunicado|subirPlanX|cambiarCarpeta|carpetaPrincipal|bitacoraPPE|solicitarApertura|resolverApertura|trasladarMateria/i; // v4.38 · v4.39
 function enLectura(tab) { return (S.cat && (S.cat.lectura || []).includes(TAB_FUN[tab])); }
 function aplicarLectura() {
   if (!S.cat || !(S.cat.lectura || []).length) return;
@@ -2476,11 +2490,20 @@ const PL_TIT = {
   obst: ['⭐ Observaciones del tutor', 'Observación de cada estudiante para la boleta del trimestre.'],
   efb: ['🎓 Evaluación final de Bachillerato', 'Registro del tutor/a de 3.º de Bachillerato.']
 };
+// v4.41: el trimestre (y el corte) en que se registra se ve en grande, para no confundirse
+function plTrimGrande() {
+  const w = $('pl-trim-big'); if (!w) return;
+  const T = Number($('pl-trim').value), corte = usaCorteSub() ? ((S.cat.periodos || []).find(p => p.id === $('pl-corte').value) || {}).nombre : '';
+  if (!T || !$('pl-asig').value && !SUBS_TUTOR.includes(S.sub)) { w.innerHTML = ''; return; }
+  const col = ['', '#0369a1', '#7c3aed', '#047857'][T] || '#0369a1';
+  w.innerHTML = `<div class="mt-2 rounded-2xl px-4 py-2 text-white font-black flex flex-wrap items-center gap-2" style="background:${col}"><span class="text-base">📌 Está registrando en el ${T}.º TRIMESTRE</span>${corte ? `<span class="px-2 py-0.5 rounded-full bg-white/25 text-sm">${esc(corte)}</span>` : ''}<span class="text-[11px] font-semibold opacity-90">Revise que sea el trimestre correcto antes de guardar.</span></div>`;
+}
 function plVistaSub() {
   if (!$('pl-tit')) return;
   const t = PL_TIT[S.sub] || [esIni($('pl-gra').value) ? '📝 Registro de calificaciones – Inicial / Preparatoria' : '📝 Registro de calificaciones', 'Solo se muestran su jornada, años de básica, paralelos y asignaturas asignados.'];
   $('pl-tit').textContent = t[0]; $('pl-subtit').textContent = t[1];
   $('pl-corte-w').classList.toggle('hidden', !usaCorteSub());
+  plTrimGrande();
   if (!S.cat.bloqueo && $('pl-bloqueo')) $('pl-bloqueo').textContent = usaCorteSub() ? '🟢 Registro según fechas de corte' : '🟢 Registro según fechas del trimestre';
 }
 function pintarMenuDoc() {
@@ -2891,19 +2914,66 @@ async function optimizarHojas() {
 }
 async function cargarAuditoria() {
   await run(async () => {
-    const f = { desde: $('au-des').value, hasta: $('au-has').value, usuario: $('au-us').value, accion: $('au-ac').value, texto: $('au-tx').value };
+    const f = { desde: $('au-des').value, hasta: $('au-has').value, usuario: $('au-us').value, accion: $('au-ac').value, texto: $('au-tx').value, categoria: $('au-cat').value, cambios: $('au-cam').checked };
     const r = S.aud = await apiT('apiAuditoria', f); S.audF = f;
     const sel = $('au-ac'), v = sel.value; sel.innerHTML = '<option value="">Todas</option>' + r.acciones.map(a => `<option ${a === v ? 'selected' : ''}>${esc(a)}</option>`).join('');
+    const sc = $('au-cat'), vc = sc.value; sc.innerHTML = '<option value="">Todas</option>' + (r.categorias || []).map(a => `<option ${a === vc ? 'selected' : ''}>${esc(a)}</option>`).join('');
     $('au-area').innerHTML = `<div class="mb-1 text-slate-500">${r.total} registro(s)${r.total > r.limite ? ' · se muestran los ' + r.limite + ' más recientes: use los filtros' : ''}</div>` +
       (r.filas.length ? `<div class="overflow-x-auto border rounded-xl max-h-[60vh]"><table class="w-full planilla text-[10.5px]"><thead class="bg-slate-100 sticky top-0"><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th class="text-left">Detalle</th></tr></thead><tbody>${r.filas.map(x => `<tr><td class="whitespace-nowrap">${esc(x.fecha)}</td><td>${esc(x.usuario)}</td><td class="font-semibold">${esc(x.accion)}</td><td class="text-left">${esc(x.detalle)}</td></tr>`).join('')}</tbody></table></div>` : '');
   });
 }
-function imprimirAuditoria() {
+function filtroAudTxt(f) { return [f.desde ? 'desde ' + f.desde : '', f.hasta ? 'hasta ' + f.hasta : '', f.usuario ? 'usuario: ' + f.usuario : '', f.categoria ? 'categoría: ' + f.categoria : '', f.accion ? 'acción: ' + f.accion : '', f.texto ? 'texto: ' + f.texto : ''].filter(Boolean).join(' · ') || 'todos los registros'; }
+function imprimirAuditoria() { // v4.41: informe con resumen, detalle y (opcional) cambios de calificaciones
   const r = S.aud, f = S.audF || {}; if (!r) return toast('Primero pulse 🔎 Buscar.', 'err');
-  const filtro = [f.desde ? 'desde ' + f.desde : '', f.hasta ? 'hasta ' + f.hasta : '', f.usuario ? 'usuario: ' + f.usuario : '', f.accion ? 'acción: ' + f.accion : '', f.texto ? 'texto: ' + f.texto : ''].filter(Boolean).join(' · ') || 'todos los registros';
-  mostrarReporte({ tipo: 'html', titulo: 'Auditoría del sistema', sub: 'Filtro: ' + filtro + ' · ' + r.filas.length + ' registro(s)', inst: S.cat.inst, params: S.cat.params, emitido: S.cat.hoy, emisor: S.ses.nombre, filtros: {},
-    html: `<table><thead><tr><th>N°</th><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead><tbody>${r.filas.map((x, i) => `<tr><td class="c">${i + 1}</td><td style="white-space:nowrap">${esc(x.fecha)}</td><td>${esc(x.usuario)}</td><td>${esc(x.accion)}</td><td style="font-size:9px">${esc(x.detalle)}</td></tr>`).join('')}</tbody></table>`,
-    firmas: [[S.ses.nombre, 'Administrador del sistema']] });
+  const rs = r.resumen || { usuarios: [], acciones: [] };
+  const resumen = `<div style="display:flex;gap:12px;flex-wrap:wrap"><table style="width:auto"><thead><tr><th>Usuario</th><th>Acciones</th></tr></thead><tbody>${rs.usuarios.slice(0, 40).map(x => `<tr><td>${esc(x[0])}</td><td class="c">${x[1]}</td></tr>`).join('')}</tbody></table>
+    <table style="width:auto"><thead><tr><th>Acción</th><th>Veces</th></tr></thead><tbody>${rs.acciones.slice(0, 40).map(x => `<tr><td>${esc(x[0])}</td><td class="c">${x[1]}</td></tr>`).join('')}</tbody></table></div>`;
+  const det = `<h4 style="margin:8px 0 3px">Detalle de lo que se hizo (${r.filas.length}${r.total > r.filas.length ? ' de ' + r.total : ''})</h4><table><thead><tr><th>N°</th><th>Fecha y hora</th><th>Usuario</th><th>Categoría</th><th>Acción</th><th>Detalle</th></tr></thead><tbody>${r.filas.map((x, i) => `<tr><td class="c">${i + 1}</td><td style="white-space:nowrap">${esc(x.fecha)}</td><td>${esc(x.usuario)}</td><td style="font-size:8.5px">${esc(x.categoria || '')}</td><td>${esc(x.accion)}</td><td style="font-size:9px">${esc(x.detalle)}</td></tr>`).join('')}</tbody></table>`;
+  const cam = r.cambios ? `<h4 style="margin:8px 0 3px">Cambios de calificaciones (${r.cambios.length})</h4><table><thead><tr><th>N°</th><th>Fecha</th><th>Tipo</th><th>Usuario</th><th>Curso</th><th>Asignatura</th><th>Periodo</th><th>Estudiante</th><th>Campo</th><th>Antes</th><th>Después</th><th>Motivo</th></tr></thead><tbody>${r.cambios.map((x, i) => `<tr><td class="c">${i + 1}</td><td style="white-space:nowrap;font-size:8.5px">${esc(x.fecha)}</td><td style="font-size:8.5px">${esc(x.tipo)}</td><td>${esc(x.usuario)}</td><td>${esc(x.curso)}</td><td>${esc(x.asignatura)}</td><td style="font-size:8.5px">${esc(x.periodo)}</td><td>${esc(x.estudiante)}</td><td class="c">${esc(x.campo)}</td><td class="c">${esc(x.antes)}</td><td class="c b">${esc(x.despues)}</td><td style="font-size:8.5px">${esc(x.motivo)}</td></tr>`).join('')}</tbody></table>` : '';
+  mostrarReporte({ tipo: 'html', titulo: 'Informe de auditoría del sistema', sub: 'Filtro: ' + filtroAudTxt(f) + ' · ' + r.total + ' acción(es)' + (r.cambios ? ' · ' + r.cambios.length + ' cambio(s) de calificaciones' : ''), inst: S.cat.inst, params: S.cat.params, emitido: S.cat.hoy, emisor: S.ses.nombre, filtros: {},
+    html: '<h4 style="margin:4px 0 3px">Resumen</h4>' + resumen + det + cam, firmas: [[S.ses.nombre, 'Administrador del sistema']] });
+}
+function excelAuditoria() {
+  const r = S.aud, f = S.audF || {}; if (!r) return toast('Primero pulse 🔎 Buscar.', 'err');
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Filtro', filtroAudTxt(f)], ['Acciones encontradas', r.total], [], ['Usuario', 'Acciones']].concat((r.resumen || {}).usuarios || [], [[], ['Acción', 'Veces']], (r.resumen || {}).acciones || [])), 'Resumen');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha y hora', 'Usuario', 'Categoría', 'Acción', 'Detalle']].concat(r.filas.map(x => [x.fecha, x.usuario, x.categoria || '', x.accion, x.detalle]))), 'Acciones');
+  if (r.cambios) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha', 'Tipo', 'Usuario', 'Curso', 'Asignatura', 'Periodo', 'Estudiante', 'Campo', 'Antes', 'Después', 'Motivo']].concat(r.cambios.map(x => [x.fecha, x.tipo, x.usuario, x.curso, x.asignatura, x.periodo, x.estudiante, x.campo, x.antes, x.despues, x.motivo]))), 'Cambios de notas');
+  XLSX.writeFile(wb, 'Auditoria_' + (S.cat.hoy || '') + '.xlsx');
+}
+// v4.41: traslado de calificaciones entre cortes (Administrador, materia por materia)
+async function trasladoCargar() {
+  await run(async () => {
+    const r = S.tr = await apiT('apiTrasladoInfo', {});
+    $('tr-doc').innerHTML = '<option value="">— Elija el docente —</option>' + r.docentes.map(d => `<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join('');
+    $('tr-ori').innerHTML = r.cortes.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}${c.jornada && c.jornada !== 'Ambas' ? ' (' + esc(c.jornada) + ')' : ''}</option>`).join('');
+    $('tr-area').innerHTML = '<p class="text-slate-500">Elija el docente y el corte donde están ahora las notas.</p>';
+  });
+}
+async function trasladoMaterias() {
+  const id = $('tr-doc').value, ori = $('tr-ori').value; if (!id || !ori || !S.tr) return;
+  const dc = S.tr.docentes.find(d => d.id === id);
+  await run(async () => {
+    const r = S.trM = await apiT('apiTrasladoInfo', { idDocente: id, origen: ori });
+    const cortesTxt = S.tr.cortes.map((c, i) => dc && dc.cortes[i] ? `${c.nombre}: ${dc.cortes[i]}` : '').filter(Boolean).join(' · ');
+    const destOpts = m => r.cortes.filter(c => c.id !== ori && (!c.grados.length || c.grados.includes(m.grado)) && (c.jornada === 'Ambas' || c.jornada === m.jornada)).map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('');
+    $('tr-area').innerHTML = `<p class="text-[11px] text-slate-500 mb-1">Filas de este docente por corte: ${esc(cortesTxt) || '—'}</p>` + (r.materias.length ? `<div class="overflow-x-auto border rounded-xl"><table class="w-full planilla text-[11px]"><thead class="bg-slate-100"><tr><th class="text-left">Materia y curso</th><th>Estudiantes (con notas)</th><th>Trasladar a</th><th>Notas ya existentes en el destino</th><th></th></tr></thead><tbody>
+      ${r.materias.map((m, i) => `<tr><td class="text-left font-semibold">${esc(m.asignatura)} · ${esc(m.grado)} ${esc(m.paralelo)} <span class="text-slate-500">(${esc(m.jornada)})</span></td><td>${m.filas} (${m.conDatos})</td>
+        <td><select id="tr-d-${i}" class="inp py-0.5" style="width:auto" onchange="trasladoConflicto(${i})"><option value="">— elija —</option>${destOpts(m)}</select></td><td id="tr-c-${i}" class="text-[10px]">—</td>
+        <td><button onclick="trasladarMateria(${i})" class="btn btn-warn py-0.5">🔁 Trasladar esta</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="text-emerald-700 font-bold">Este docente no tiene notas en ese corte.</p>');
+  });
+}
+function trasladoConflicto(i) {
+  const m = S.trM.materias[i], d = $('tr-d-' + i).value, n = d ? (m.destinos[d] || 0) : 0;
+  $('tr-c-' + i).innerHTML = !d ? '—' : (n ? `<label class="text-red-700 font-bold"><input type="checkbox" id="tr-r-${i}"> ${n} estudiante(s) ya tienen notas: reemplazarlas</label>` : '<span class="text-emerald-700">Vacío ✔</span>');
+}
+async function trasladarMateria(i) {
+  const m = S.trM.materias[i], d = $('tr-d-' + i).value, ori = $('tr-ori').value;
+  if (!d) return toast('Elija el corte de destino de esta materia.', 'err');
+  const nd = (S.trM.cortes.find(c => c.id === d) || {}).nombre, no = (S.trM.cortes.find(c => c.id === ori) || {}).nombre, reemp = !!($('tr-r-' + i) && $('tr-r-' + i).checked);
+  if ((m.destinos[d] || 0) && !reemp) return toast('En el destino ya hay notas: marque «reemplazarlas» si está seguro.', 'err');
+  if (!confirm(`¿Trasladar ${m.asignatura} · ${m.grado} ${m.paralelo} (${m.jornada})?\n\n${m.filas} estudiante(s)\nDE: ${no}\nA: ${nd}${reemp ? '\n\n⚠️ Se reemplazarán las notas que ya había en el destino (quedan respaldadas).' : ''}\n\nDocente: ${$('tr-doc').selectedOptions[0].textContent}`)) return;
+  await run(async () => { const r = await apiT('apiTrasladarMateria', { idDocente: $('tr-doc').value, origen: ori, destino: d, jornada: m.jornada, grado: m.grado, paralelo: m.paralelo, asignatura: m.asignatura, reemplazar: reemp }); toast(r.mensaje, 'ok'); S.tr = await apiT('apiTrasladoInfo', {}); trasladoMaterias(); });
 }
 // Administrador: checklist y observaciones de la revisión
 async function cargarConfPlan() {
@@ -3361,7 +3431,7 @@ function infAsignaturas() {
 }
 // ---- v4.27: ventana de cada informe (solo los datos que necesita + lista de asignaturas con su docente) ----
 const INF_DEF = {
-  asig: { tit: '📘 Informe por asignatura', ayuda: 'Sale un informe por cada asignatura marcada, cada uno en su página: cortes, alertas, refuerzo pedagógico, proyecto y nota.', opL: 'Periodo', ops: [['trimestral', 'Trimestral'], ['anual_asig', 'Anual (1°, 2° y 3° trimestre)']] },
+  asig: { tit: '📘 Informe por asignatura', ayuda: 'Sale un informe por cada asignatura marcada, cada uno en su página: cortes, alertas, refuerzo pedagógico, proyecto y nota.', opL: 'Periodo', ops: [['trimestral', 'Trimestral (resumen de cada corte)'], ['sabana_asig', 'Trimestral detallado (los dos cortes, insumo por insumo)'], ['anual_asig', 'Anual (1°, 2° y 3° trimestre)']] },
   sabana: { tit: '📊 Sábana del curso', ayuda: 'Todas las asignaturas del curso (cuantitativas y cualitativas) con el promedio de cada estudiante y del curso. Trimestral: nota del trimestre y ⚠️ si estuvo en alerta en algún corte.', opL: 'Periodo', ops: [['T', 'Trimestral'], ['A', 'Anual (promedio de los tres trimestres)']] },
   alertas: { tit: '⚠️ Alertas de bajo desempeño', ayuda: 'Estudiantes en alerta en el corte elegido. Con «Todas» sale un solo informe con todas las asignaturas del curso.' },
   mensual: { tit: '📄 Insumos del corte', ayuda: 'Insumos y refuerzos registrados dentro de las fechas del corte; un informe por asignatura marcada.' },
@@ -3412,7 +3482,7 @@ async function genInf() {
   if (k === 'asis' || k === 'ini') { cerrarModal('m-inf'); return run(async () => mostrarReporte(await apiT('apiReporte', op, base))); }
   const marc = [...$('mi-asig').querySelectorAll('input:checked')].map(i => i.value), total = $('mi-asig').querySelectorAll('input').length;
   if (!marc.length) return toast('Marque al menos una asignatura (o «Todas»).', 'err');
-  const tipo = k === 'asig' ? op : k;
+  const tipo = k === 'asig' ? (op === 'sabana_asig' ? 'sabana' : op) : k; // v4.41: trimestral detallado = sábana de la asignatura
   if (k === 'alertas' && marc.length === total && total > 1) { cerrarModal('m-inf'); return run(async () => mostrarReporte(await apiT('apiReporte', 'alertas', Object.assign({}, base, { asignatura: '' })))); }
   cerrarModal('m-inf');
   const partes = [], errores = [];
@@ -4313,7 +4383,7 @@ function cumGrados() {
 }
 function nivelG(g) { return /Inicial/.test(g) ? 'Inicial' : /Preparatoria/.test(g) ? 'Preparatoria' : /Elemental/.test(g) ? 'Elemental' : /Media/.test(g) ? 'Media' : /Superior/.test(g) ? 'Superior' : /Bachillerato/.test(g) ? 'Bachillerato' : ''; }
 async function genSeguimiento() {
-  const f = { jornada: $('seg-jor').value, desde: $('seg-desde').value, hasta: $('seg-hasta').value, grado: $('seg-gra').value, paralelo: $('seg-par').value, caso: $('seg-caso').value };
+  const f = { jornada: $('seg-jor').value, desde: $('seg-desde').value, hasta: $('seg-hasta').value, grado: $('seg-gra').value, paralelo: $('seg-par').value, caso: $('seg-caso').value, detalle: $('seg-det') ? $('seg-det').value : '' };
   await run(async () => mostrarReporte(await apiT('apiReporte', 'seguimiento', f)));
 }
 async function genCumplimiento() {
@@ -5354,7 +5424,7 @@ function mostrarReporte(r) {
     const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td><td>${esc(x.cedula)}</td><td>${esc(x.curso)}</td><td>${esc(x.jornada)}</td><td class="b">${esc(x.causas)}</td><td>${esc(x.detalle)}</td><td class="c">${x.comunicaciones}</td></tr>`);
     h = encabezado(r, 'Informe de seguimiento de alertas, repetidores y vulnerabilidad', `Desde ${r.desde} hasta ${r.hasta}`) +
       ficha([['Jornada', F.jornada === 'Ambas' ? 'Todas' : F.jornada], ['Caso', r.caso], ['Cortes analizados', r.cortes.map(c => c.nombre).join(', ') || 'Ninguno en el rango'], ['Total de casos', r.filas.length]]) +
-      tabla(['N°', 'Estudiante', 'Cédula', 'Curso', 'Jornada', 'Causa(s)', 'Asignaturas en alerta (corte: promedio)', 'Comunicaciones a padres'], filas) +
+      tabla(['N°', 'Estudiante', 'Cédula', 'Curso', 'Jornada', 'Causa(s)', r.detalle ? 'Asignaturas en alerta: insumo por insumo, promedio del corte y refuerzo' : 'Asignaturas en alerta (corte: promedio)', 'Comunicaciones a padres'], filas) +
       firmas(r.vicerrector ? [[r.vicerrector, 'Vicerrectorado – Jornada ' + F.jornada, 'ELABORADO'], [r.inst.rectora, 'Rectora', 'REVISADO']] : [[r.inst.rectora, 'Rectora']]) + norma(r);
   } else if (r.tipo === 'cumplimiento' && r.ver === 'PLANIF') {
     // v4.37: cumplimiento de planificaciones (por asignatura y año)
