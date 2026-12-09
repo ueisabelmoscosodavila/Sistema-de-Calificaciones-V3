@@ -1529,7 +1529,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.41';
+const VERSION_CLIENTE = '4.43';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2494,7 +2494,7 @@ const PL_TIT = {
 function plTrimGrande() {
   const w = $('pl-trim-big'); if (!w) return;
   const T = Number($('pl-trim').value), corte = usaCorteSub() ? ((S.cat.periodos || []).find(p => p.id === $('pl-corte').value) || {}).nombre : '';
-  if (!T || !$('pl-asig').value && !SUBS_TUTOR.includes(S.sub)) { w.innerHTML = ''; return; }
+  if (!T || S.sub === 'ppea' || !$('pl-asig').value && !SUBS_TUTOR.includes(S.sub)) { w.innerHTML = ''; return; } // PPE es anual
   const col = ['', '#0369a1', '#7c3aed', '#047857'][T] || '#0369a1';
   w.innerHTML = `<div class="mt-2 rounded-2xl px-4 py-2 text-white font-black flex flex-wrap items-center gap-2" style="background:${col}"><span class="text-base">📌 Está registrando en el ${T}.º TRIMESTRE</span>${corte ? `<span class="px-2 py-0.5 rounded-full bg-white/25 text-sm">${esc(corte)}</span>` : ''}<span class="text-[11px] font-semibold opacity-90">Revise que sea el trimestre correcto antes de guardar.</span></div>`;
 }
@@ -2876,6 +2876,7 @@ function pintarConfAdmin38(c) {
   const rc = c.recordatorio || {};
   $('ca38').innerHTML = `<div class="grid sm:grid-cols-2 gap-3">
       <div class="border rounded-xl p-2"><div class="font-bold">📁 Vicerrectorado puede ver y cambiar las carpetas de Drive</div><div class="text-[10px] text-slate-500 mb-1">Por defecto solo Rectorado ve los enlaces de las carpetas (coordinaciones y carpeta principal) y los cambia.</div>${sel('ca-carv', c.carpetasVice)}</div>
+      <div class="border rounded-xl p-2"><div class="font-bold">📊 Sábana del curso (todas las asignaturas) para todos los docentes</div><div class="text-[10px] text-slate-500 mb-1">Con NO (por defecto), solo el tutor/a ve las calificaciones de todas las asignaturas de su curso. Con SÍ, también la ven los docentes que dictan clases en ese curso.</div>${sel('ca-sab', c.sabanaDocentes)}</div>
       <div class="border rounded-xl p-2"><div class="font-bold">📢 Comunicados a docentes por correo</div><div class="text-[10px] text-slate-500 mb-1">Con NO, la opción no aparece para nadie. Con SÍ, Rectorado (y Vicerrectorado, solo a su jornada) puede enviarlos desde «Consultar docentes».</div>${sel('ca-com', c.comunicados)}</div>
       <div class="border rounded-xl p-2"><div class="font-bold">✉️ Correo de recordatorio de los lunes (7:00)</div><div class="text-[10px] text-slate-500 mb-1">Cada lunes, cada docente recibe sus pendientes y las fechas de la semana. Apáguelo en vacaciones. Estado: <b class="${rc.activo && rc.alarma === 'SI' ? 'text-emerald-700' : 'text-amber-700'}">${rc.activo ? 'encendido' : 'apagado'}${rc.activo && rc.alarma !== 'SI' ? ' (falta programar la alarma: pulse Guardar)' : ''}</b></div>
         <select id="ca-rec" class="inp" style="width:auto"><option value="SI" ${rc.activo ? 'selected' : ''}>Encendido</option><option value="NO" ${rc.activo ? '' : 'selected'}>Apagado</option></select></div>
@@ -2890,7 +2891,7 @@ function pintarConfAdmin38(c) {
 }
 async function guardarConfAdmin38() {
   const mapa = {}; document.querySelectorAll('.ca-ct').forEach(x => { if (x.value) mapa[x.dataset.t] = x.value; });
-  const x = { carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, corrDias: $('ca-corr').value, cronoMapa: mapa };
+  const x = { sabanaDocentes: $('ca-sab').value === 'SI', carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, corrDias: $('ca-corr').value, cronoMapa: mapa };
   await run(async () => { const r = await apiT('apiGuardarConfAdmin', x); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
 }
 async function guardarConfAdmin() {
@@ -4367,6 +4368,9 @@ function resumenAnual(r) {
     ${tablaTab(nv, series.map(s => ({ titulo: s.nombre, conteo: s.conteo })))}
     <div class="graf">${svgBarras(nv, series, 'Nivel de logro por trimestre y anual', 480)}${svgPromedios(proms, 'Promedio del curso por periodo', 300, 200, r.params.notaMin)}</div>`;
 }
+// v4.42: filas de resumen vertical (promedio del curso y estudiantes bajo la nota mínima)
+function bajoMin(vals, min) { return vals.filter(x => x !== '' && x != null && !isNaN(Number(x)) && Number(x) < min).length; }
+function nCon(vals) { return vals.filter(x => x !== '' && x != null && !isNaN(Number(x))).length; }
 function promedio(vals) { const v = vals.filter(x => x !== '' && x != null && !isNaN(Number(x))).map(Number); return v.length ? Math.floor(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : ''; }
 function cumCortes() {
   // v4.27: el corte se elige por número (1, 2, 3): sirve para las dos jornadas y para cursos con cortes propios (3° BGU)
@@ -4526,7 +4530,7 @@ function plCambio(cargar) {
   if (!tipoA && !esIni(g) && asigs.filter(a => !esCualArt9(a)).length > 1) inf.push(['varias', '📚 Informe de varias asignaturas', 'btn-ok']);
   if (tutor) inf.push(['cual:AIA', '⭐ Informe de Acompañamiento Integral', 'btn-ok']);
   // v4.17: consulta (solo lectura) de las calificaciones de todo el curso
-  if (!esIni(g) && !(S.cat.bloqueos || []).includes('D_CONSULTA')) inf.push(['curso:T', '📖 Calificaciones del curso (trimestre)', 'btn-sec'], ['curso:A', '📖 Calificaciones del curso (año lectivo)', 'btn-sec']);
+  if ((tutor || S.cat.sabanaCursoDocentes) && !esIni(g) && !(S.cat.bloqueos || []).includes('D_CONSULTA')) inf.push(['curso:T', '📖 Calificaciones del curso (trimestre)', 'btn-sec'], ['curso:A', '📖 Calificaciones del curso (año lectivo)', 'btn-sec']);
   if ((S.cat.bloqueos || []).includes('D_INFORMES')) inf.splice(0, inf.length, ...inf.filter(i => i[0].startsWith('curso:')));
   if (tutor && pf.ovpDelTutor && tipoA !== 'OVP' && [8, 9, 10].includes(ordenG(g))) inf.push(['cual:OVP', '🧭 Informe de Orientación Vocacional', 'btn-ok']);
   $('pl-informes').innerHTML = inf.map(i => `<button onclick="${i[0].startsWith('obs:') ? `abrirObservaciones('${i[0].slice(4)}')` : (i[0].startsWith('cual:') ? `informeCual('${i[0].slice(5)}')` : (i[0] === 'varias' ? 'abrirVarias()' : (i[0].startsWith('curso:') ? `consultaCursoDoc(${i[0] === 'curso:A'})` : `informeDocente('${i[0]}')`)))}" class="btn ${i[2]}">${i[1]}</button>`).join('')
@@ -4629,11 +4633,11 @@ function renderAsistPPE(d) {
   const btn = (i, k, sel) => `<button type="button" onclick="marcaPPE(${i},'${k}')" id="pm-${i}-${k}" class="px-2 py-1 rounded-lg text-[11px] font-bold border ${sel ? PPE_M[k][2] + ' text-white' : 'bg-white text-slate-600'}" ${d.editable ? '' : 'disabled'}>${PPE_M[k][0]} ${PPE_M[k][1]}</button>`;
   $('pl-area').innerHTML = `<div class="text-[11px] bg-violet-50 border border-violet-200 rounded-xl p-2 mb-2"><b>🙋 Participación Estudiantil</b> · ${esc(d.grupo.texto)} · ${d.total} sesiones en el año (una por semana; los días sin clases del cronograma no cuentan).<br>
       Nota según las <b>faltas injustificadas</b> del año: ${d.tabla.map(esc).join(' · ')}. Aprueba con 7/10 (Art. 7).</div>
-    ${d.fecha ? `<div class="flex flex-wrap items-center gap-2 mb-2"><label class="lbl m-0">Sesión del</label><select class="inp" style="width:auto" onchange="S.ppeFecha=this.value;plCargar()">${d.sesiones.filter(x => x.pasada).slice().reverse().map(x => `<option value="${x.fecha}" ${x.fecha === d.fecha ? 'selected' : ''}>${fm(x.fecha)}${x.registrada ? ' ✔' : ' · sin registrar'}</option>`).join('')}</select>
-      ${d.editable ? '<button onclick="todosPPE()" class="btn btn-sec py-1">✅ Todos asistieron</button>' : ''}<span class="text-[11px] text-slate-500">Registradas: ${d.sesiones.filter(x => x.registrada).length} de ${d.sesiones.filter(x => x.pasada).length} sesiones ya realizadas.</span></div>`
+    ${d.fecha ? `<div class="flex flex-wrap items-center gap-2 mb-2"><label class="lbl m-0">Sesión del</label><select class="inp" style="width:auto" onchange="S.ppeFecha=this.value;plCargar()">${d.sesiones.map((x, n) => `<option value="${x.fecha}" ${x.fecha === d.fecha ? 'selected' : ''} ${x.pasada ? '' : 'disabled style="color:#94a3b8"'}>Semana ${n + 1} · ${fm(x.fecha)}${!x.pasada ? ' · 📅 próxima' : (x.registrada ? ' · ✔ registrada' : ' · ⚠️ sin registrar')}</option>`).join('')}</select>
+      ${d.editable ? '<button onclick="todosPPE()" class="btn btn-sec py-1">✅ Todos asistieron</button>' : ''}<span class="text-[11px] text-slate-500">${(() => { const pas = d.sesiones.filter(x => x.pasada), reg = pas.filter(x => x.registrada).length; return `Semana ${pas.length} de ${d.sesiones.length} · registradas ${reg} · <b class="${pas.length - reg ? 'text-amber-700' : ''}">sin registrar ${pas.length - reg}</b>`; })()} · Bitácoras de esta sesión: <b id="pb-res">${d.estudiantes.filter(e => e.bitacora).length}</b> de ${d.estudiantes.length}</span></div>`
       : `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">Aún no hay sesiones realizadas (la primera es el ${d.sesiones[0] ? fm(d.sesiones[0].fecha) : '—'}).</div>`}
-    <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-violet-50"><tr><th>N°</th><th class="text-left min-w-[180px]">Estudiante</th>${d.grupo.paralelos.length > 1 ? '<th>Par.</th>' : ''}<th>Asistencia del día</th><th>Asist.</th><th>F. just.</th><th>F. injust.</th><th>Nota</th><th>Estado</th><th title="Entrega de la bitácora (una sola entrega al final del año). Solo se anota: no cambia la nota.">Bitácora ${d.editable ? '<div><label class="text-[9px] font-normal"><input type="checkbox" onchange="bitacoraPPETodos(this.checked)"> todos</label></div>' : ''}</th></tr></thead><tbody>
-    ${d.estudiantes.map((e, i) => `<tr><td>${i + 1}</td><td class="font-semibold text-left">${nomEst(e)}</td>${d.grupo.paralelos.length > 1 ? `<td>${esc(e.paralelo)}</td>` : ''}<td class="whitespace-nowrap">${d.fecha ? ['A', 'F', 'J'].map(k => btn(i, k, e.marca === k)).join(' ') : '—'}</td>
+    <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-violet-50"><tr><th>N°</th><th class="text-left min-w-[180px]">Estudiante</th>${d.grupo.paralelos.length > 1 ? '<th>Par.</th>' : ''}<th>Asistencia del día</th><th>Asist.</th><th>F. just.</th><th>F. injust.</th><th>Nota</th><th>Estado</th><th title="Bitácora de esta semana. Solo se anota: no cambia la nota. Si el estudiante faltó, la bitácora igual queda pendiente.">Bitácora de esta semana ${d.editable ? '<div><label class="text-[9px] font-normal"><input type="checkbox" onchange="bitacoraPPETodos(this.checked)"> todos entregaron</label></div>' : ''}</th></tr></thead><tbody>
+    ${d.estudiantes.map((e, i) => `<tr><td>${i + 1}</td><td class="font-semibold text-left">${nomEst(e)}${(e.bitPend || []).length ? `<div class="text-[9.5px] font-normal text-red-700">Bitácoras pendientes: ${e.bitPend.length} (${e.bitPend.map(x => x.slice(8, 10) + '/' + x.slice(5, 7)).join(', ')})</div>` : ''}</td>${d.grupo.paralelos.length > 1 ? `<td>${esc(e.paralelo)}</td>` : ''}<td class="whitespace-nowrap">${d.fecha ? ['A', 'F', 'J'].map(k => btn(i, k, e.marca === k)).join(' ') : '—'}</td>
       <td>${e.asis}</td><td>${e.fj}</td><td class="font-bold ${e.fi > 8 ? 'text-red-700' : ''}">${e.fi}</td><td class="font-black">${e.nota === '' ? (e.reg ? '—' : '') : e.nota}</td><td class="font-black text-[11px] ${col(e)}">${esc(e.estado)}${e.reg && e.fi > 8 ? '<div class="text-[9px] font-normal">no cumple el puntaje mínimo</div>' : ''}</td>
       <td><label class="flex items-center justify-center gap-1 text-[10px] font-bold ${e.bitacora ? 'text-emerald-700' : 'text-red-700'}" id="pb-l-${i}"><input type="checkbox" id="pb-${i}" ${e.bitacora ? 'checked' : ''} ${d.editable ? '' : 'disabled'} onchange="bitacoraPPE(${i}, this.checked)"> <span id="pb-t-${i}">${e.bitacora ? 'Entregó' : 'Falta'}</span></label></td></tr>`).join('') || '<tr><td colspan="9" class="text-slate-400">Sin estudiantes.</td></tr>'}</tbody></table></div>`;
   $('pl-acciones').innerHTML = (d.editable ? '<button onclick="guardarAsistPPE()" class="btn btn-primary">💾 Guardar asistencia en Drive</button> ' : '') + `<button onclick="regAsisPPE('${esc(d.grupo.id)}','${esc(d.grupo.jornada)}')" class="btn btn-sec">📋 Registro de asistencia (todas las sesiones)</button>`;
@@ -4671,8 +4675,9 @@ function marcaPPE(i, k) {
   const e = S.pl.data.estudiantes[i]; e.marca = e.marca === k ? '' : k; S.sucio = true;
   ['A', 'F', 'J'].forEach(x => { const b = $('pm-' + i + '-' + x); b.className = 'px-2 py-1 rounded-lg text-[11px] font-bold border ' + (e.marca === x ? PPE_M[x][2] + ' text-white' : 'bg-white text-slate-600'); });
 }
-function bitacoraPPE(i, v) { // v4.38: entrega de bitácora (solo se anota)
+function bitacoraPPE(i, v) { // v4.42: bitácora de la semana (solo se anota)
   const e = S.pl.data.estudiantes[i]; e.bitacora = !!v; e.bitCambio = true; S.sucio = true;
+  if ($('pb-res')) $('pb-res').textContent = S.pl.data.estudiantes.filter(x => x.bitacora).length;
   $('pb-t-' + i).textContent = v ? 'Entregó' : 'Falta'; $('pb-l-' + i).className = 'flex items-center justify-center gap-1 text-[10px] font-bold ' + (v ? 'text-emerald-700' : 'text-red-700');
 }
 function bitacoraPPETodos(v) { S.pl.data.estudiantes.forEach((e, i) => { if ($('pb-' + i)) { $('pb-' + i).checked = v; bitacoraPPE(i, v); } }); }
@@ -5197,6 +5202,11 @@ function mostrarReporte(r) {
   } else if (r.tipo === 'anual_asig') {
     orient = 'landscape';
     const filas = r.filas.map((x, n) => `<tr class="${x.alcanza === 'NO' ? 'alerta' : ''}"><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${x.t.map(v => `<td class="c">${r.cualitativa ? esc(v === '' ? '—' : equivC(v, 'ELEMENTAL').split(' – ')[0]) : (f2(v) || '—')}</td>`).join('')}<td class="c b">${f2(x.prom)}</td><td>${esc(x.equiv)}</td><td>${esc(x.condicion)}</td><td>${esc(x.obs)}</td></tr>`);
+    if (!r.cualitativa && r.filas.length) { // v4.42: promedio vertical del curso
+      const mn = (r.params && r.params.notaMin) || 7, col = i => r.filas.map(x => i < 3 ? x.t[i] : x.prom);
+      filas.push(`<tr><td colspan="2" class="b c">PROMEDIO DEL CURSO</td>${[0, 1, 2, 3].map(i => { const p = promedio(col(i)); return `<td class="c b">${p === '' ? '—' : f2(p)}</td>`; }).join('')}<td colspan="3"></td></tr>`,
+        `<tr><td colspan="2" class="b c">Estudiantes con nota &lt; ${mn}</td>${[0, 1, 2, 3].map(i => `<td class="c">${nCon(col(i)) ? bajoMin(col(i), mn) + ' de ' + nCon(col(i)) : '—'}</td>`).join('')}<td colspan="3"></td></tr>`);
+    }
     h = encabezado(r, 'Informe anual de la asignatura', 'Promedio simple de los tres trimestres (Art. 36)') +
       ficha([['Jornada', F.jornada], ['Curso', curso], ['Asignatura', F.asignatura], ['Docente', r.docente]]) +
       tabla(['N°', 'Estudiante', '1T', '2T', '3T', 'Promedio anual', 'Equivalencia cualitativa', 'Condición (Art. 20-27)', 'Observación'], filas) +
@@ -5243,6 +5253,16 @@ function mostrarReporte(r) {
       return c.ins.map(it => `<td class="c" style="${bg}${it.f !== '' && it.f < r.notaMin ? ';color:#b91c1c' : ''}">${it.f === '' ? '' : (it.r !== '' ? f2(it.f) + '→' + f2(it.ef) : f2(it.f))}</td>`).join('') +
         `<td class="c b" style="${bg}">${c.refFinal !== '' ? f2(c.refFinal) + '<sup>R</sup>' : f2(c.prom)}${c.alerta ? ' ⚠' : ''}</td>`; }).join('')}
       <td class="c b">${f2(x.promF)}</td>${conS ? `<td class="c">${f2(x.pF)}</td><td class="c">${f2(x.sum)}${x.mejora ? '<sup>M</sup>' : ''}</td><td class="c">${f2(x.pS)}</td>` : ''}<td class="c b">${f2(x.nota)}</td>${conS ? `<td class="c">${esc(x.equiv)}</td>` : ''}</tr>`);
+    { // v4.42: promedio vertical del curso y cuántos están bajo la nota mínima, columna por columna
+      const cols = [];
+      r.cortes.forEach((c, k) => { for (let i = 0; i < c.n; i++) cols.push({ v: r.filas.map(x => { const it = x.cortes[k].ins[i]; return it && it.f !== '' ? (it.ef !== '' && it.ef != null ? it.ef : it.f) : ''; }), bg: colorCorte(c.orden) });
+        cols.push({ v: r.filas.map(x => x.cortes[k].refFinal !== '' ? x.cortes[k].refFinal : x.cortes[k].prom), bg: colorCorte(c.orden), b: 1 }); });
+      cols.push({ v: r.filas.map(x => x.promF), b: 1 });
+      if (conS) cols.push({ v: r.filas.map(x => x.pF) }, { v: r.filas.map(x => x.sum) }, { v: r.filas.map(x => x.pS) });
+      cols.push({ v: r.filas.map(x => x.nota), b: 1 });
+      const fila = (tit, fn) => `<tr><td colspan="2" class="b c" style="background:#f1f5f9">${tit}</td>${cols.map(c => `<td class="c ${c.b ? 'b' : ''}" style="background:${c.bg || '#f1f5f9'}">${fn(c)}</td>`).join('')}${conS ? '<td style="background:#f1f5f9"></td>' : ''}</tr>`;
+      if (r.filas.length) filas.push(fila('PROMEDIO DEL CURSO', c => { const p = promedio(c.v); return p === '' ? '—' : f2(p); }), fila(`Estudiantes con nota &lt; ${r.notaMin}`, c => nCon(c.v) ? bajoMin(c.v, r.notaMin) + ' de ' + nCon(c.v) : '—'));
+    }
     h = encabezado(r, 'Sábana de calificaciones del trimestre', `${r.trimestre}° trimestre – ${esc(r.asignatura)}`) +
       ficha([['Asignatura', r.asignatura], ['Año / curso', F.grado], ['Paralelo', F.paralelo], ['Jornada', F.jornada], ['Docente', r.docente], ['Trimestre', r.trimestre + '°']]) +
       `<table style="font-size:.86em"><thead>${g1}${g2}</thead><tbody>${filas.join('') || '<tr><td class="c" colspan="40">Sin estudiantes.</td></tr>'}</tbody></table>
@@ -5289,11 +5309,11 @@ function mostrarReporte(r) {
     const datos = ficha([['Jornada', F.jornada], ['Curso', curso], ['Grupo', r.grupo], r.docente ? ['Docente de PPE', r.docente] : null, r.tutor ? ['Docente tutor/a', r.tutor] : null,
       ['Sesiones', `${r.sesionesHasta} realizadas de ${r.sesiones} en el año${r.final ? '' : ' (nota parcial)'}`],
       ['Resumen', `${r.resumen.aprobados} aprobados · ${r.resumen.noAprobados} no aprobados · ${r.resumen.pendientes} sin registros`],
-      ['Bitácora', r.resumen.sinBitacora ? `${r.resumen.sinBitacora} estudiante(s) sin bitácora` : 'Todos entregaron la bitácora']]);
-    const filas = r.filas.map((x, i) => `<tr class="${x.estado === 'NO APROBADO' ? 'alerta' : ''}"><td class="c">${i + 1}</td><td>${esc(x.cedula)}</td><td>${esc(x.nombres)}</td><td class="c">${x.reg}</td><td class="c">${x.asis}</td><td class="c">${x.fj}</td><td class="c b">${x.fi}</td><td class="c b">${x.nota === '' ? (x.reg ? 'No cumple' : '—') : x.nota}</td><td class="c b">${esc(x.estado)}</td><td class="c b" style="${x.bitacora ? '' : 'color:#b91c1c'}">${x.bitacora ? '✔' : 'Falta bitácora'}</td></tr>`);
+      ['Bitácoras', r.resumen.sinBitacora ? `${r.resumen.sinBitacora} estudiante(s) con bitácoras pendientes` : 'Sin bitácoras pendientes']]);
+    const filas = r.filas.map((x, i) => `<tr class="${x.estado === 'NO APROBADO' ? 'alerta' : ''}"><td class="c">${i + 1}</td><td>${esc(x.cedula)}</td><td>${esc(x.nombres)}</td><td class="c">${x.reg}</td><td class="c">${x.asis}</td><td class="c">${x.fj}</td><td class="c b">${x.fi}</td><td class="c b">${x.nota === '' ? (x.reg ? 'No cumple' : '—') : x.nota}</td><td class="c b">${esc(x.estado)}</td><td class="c" style="${x.bitPend && x.bitPend.length ? 'color:#b91c1c' : ''}">${x.bitTotal ? x.bitEntregadas + ' de ' + x.bitTotal : '—'}${x.bitPend && x.bitPend.length ? '<div style="font-size:8px">Pendientes: ' + x.bitPend.length + ' – ' + x.bitPend.map(f => f.slice(8, 10) + '/' + f.slice(5, 7)).join(', ') + '</div>' : ''}</td></tr>`);
     h = encabezado(r, 'Participación Estudiantil (PPE) – asistencia y calificación', `Nota según las faltas injustificadas del año: ${r.tabla.join(' · ')} · más de 8 → no cumple con el puntaje mínimo. Aprueba con 7/10 (Art. 7). No forma parte de la boleta.`) + datos +
-      tabla(['N°', 'Cédula', 'Estudiante', 'Sesiones registradas', 'Asistencias', 'Faltas justificadas', 'Faltas injustificadas', 'Nota', 'Estado', 'Bitácora'], filas) +
-      '<div style="font-size:9px;margin-top:3px">La bitácora se entrega una vez al final del año; si falta, se anota, pero no cambia la nota ni la aprobación.</div>';
+      tabla(['N°', 'Cédula', 'Estudiante', 'Sesiones registradas', 'Asistencias', 'Faltas justificadas', 'Faltas injustificadas', 'Nota', 'Estado', 'Bitácoras (entregadas de las sesiones realizadas)'], filas) +
+      '<div style="font-size:9px;margin-top:3px">La bitácora es semanal. Las pendientes se anotan, pero no cambian la nota ni la aprobación (que salen de las asistencias).</div>';
   } else if (r.tipo === 'ppe_asis') {
     const fc = f => f.slice(8, 10) + '/' + f.slice(5, 7), mk = { A: '•', F: 'F', J: 'J' };
     const filas = r.filas.map((x, i) => `<tr><td class="c">${i + 1}</td><td style="white-space:nowrap">${esc(x.nombres)}</td>${x.marcas.map(m => `<td class="c" style="font-size:8px;${m === 'F' ? 'color:#b91c1c;font-weight:bold' : ''}">${mk[m] || ''}</td>`).join('')}<td class="c b">${x.fi}</td><td class="c">${x.fj}</td><td class="c b">${x.nota === '' ? '—' : x.nota}</td><td class="c" style="font-size:8px">${esc(x.estado)}</td></tr>`);
@@ -5333,6 +5353,7 @@ function mostrarReporte(r) {
     const nExtra = (r.lectura ? 1 : 0) + (r.conOptativa ? 1 : 0) + (r.conAIA ? 1 : 0) + (r.conOVP ? 1 : 0);
     const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${x.notas.map((v, i) => `<td class="c ${v !== '' && nivelDe(nv, x.cods[i]) >= nv.length - 2 && !r.cualitativa && v < r.params.notaMin ? 'alerta' : ''}">${v === '' ? '—' : cod(v, x.cods[i])}${(x.alertas || [])[i] ? ' ⚠️' : ''}</td>`).join('')}<td class="c b">${x.prom === '' ? '—' : cod(x.prom, x.promCod)}</td>${extraV(x)}</tr>`);
     filas.push(`<tr><td colspan="2" class="b c">PROMEDIO DEL CURSO</td>${A.map((a, i) => { const p = promedio(r.filas.map(x => x.notas[i])); return `<td class="c b">${p === '' ? '—' : f2(p)}</td>`; }).join('')}<td class="c b">${f2(promedio(r.filas.map(x => x.prom)))}</td>${'<td></td>'.repeat(nExtra)}</tr>`);
+    if (!r.cualitativa) filas.push(`<tr><td colspan="2" class="b c">Estudiantes con nota &lt; ${r.params.notaMin}</td>${A.map((a, i) => { const v = r.filas.map(x => x.notas[i]); return `<td class="c">${nCon(v) ? bajoMin(v, r.params.notaMin) + ' de ' + nCon(v) : '—'}</td>`; }).join('')}<td class="c">${nCon(r.filas.map(x => x.prom)) ? bajoMin(r.filas.map(x => x.prom), r.params.notaMin) + ' de ' + nCon(r.filas.map(x => x.prom)) : '—'}</td>${'<td></td>'.repeat(nExtra)}</tr>`); // v4.42
     const porAsig = A.map((a, i) => ({ nombre: a, conteo: contar(nv, r.filas.map(x => x.cods[i])), prom: promedio(r.filas.map(x => x.notas[i])) }));
     const tab = `<table><thead><tr><th style="text-align:left">Asignatura</th><th>Promedio</th>${nv.map(n => `<th>${esc(n.codigo === 'ALC' ? 'Alcanzado' : n.codigo === 'PRO' ? 'En proceso' : n.codigo === 'INI' ? 'Iniciado' : n.codigo)}</th>`).join('')}<th>Con nota</th><th>% en los niveles más bajos</th></tr></thead><tbody>
       ${porAsig.map(p => { const t = p.conteo.reduce((a, b) => a + b, 0), bajos = p.conteo.slice(-2).reduce((a, b) => a + b, 0); return `<tr class="${t && bajos / t >= 0.3 ? 'alerta' : ''}"><td>${esc(p.nombre)}</td><td class="c b">${p.prom === '' ? '—' : f2(p.prom)}</td>${p.conteo.map(c => `<td class="c">${c}</td>`).join('')}<td class="c">${t}</td><td class="c">${t ? (bajos * 100 / t).toFixed(1) + '%' : '—'}</td></tr>`; }).join('')}</tbody></table>`;
@@ -5908,7 +5929,7 @@ function completoItems(e) {
 function pintarEstItems() {
   const d = S.pl.data, el = $('it-est'); if (!el) return;
   const e = d.estudiantes[S.it.idx], t = d.trimestre, ed = d.permiso.editable;
-  const vis = d.items.filter(x => x.estado !== 'INACTIVO' || e.trimestres.some(tr => (tr.valores || {})[x.id]));
+  const vis = d.items.filter(x => x.estado !== 'INACTIVO'); // v4.42: los ítems eliminados o inactivos no aparecen (sus letras quedan guardadas)
   if (!vis.length) { el.innerHTML = '<p class="text-center text-slate-500 text-xs py-4">Todavía no hay ítems: pulse <b>📚 Mis ítems</b> y agréguelos.</p>'; $('pl-acciones').innerHTML = ''; return; }
   const lista = LETRAS.slice().reverse().concat(['NE']);
   let bloq = 0;
