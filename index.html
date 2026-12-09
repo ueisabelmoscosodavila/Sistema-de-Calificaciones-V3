@@ -1529,7 +1529,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.43';
+const VERSION_CLIENTE = '4.44';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2597,9 +2597,12 @@ function cerrarEventos() {
 }
 function verPendientes() {
   const l = ((S.cat && S.cat.avisos) || {}).pendientes || [];
-  const ico = { INSUMOS: '📝', REFUERZO: '🩹', MEJORA: '📈', PROYECTO: '🧩', PLANIFICACION: '📤', PLAN_PROY: '🧩', PLAN_REF: '📑' }, tit = { INSUMOS: 'Insumos formativos', REFUERZO: 'Refuerzo pedagógico', MEJORA: 'Mejoras', PROYECTO: 'Proyecto / sumativa', PLANIFICACION: 'Planificaciones', PLAN_PROY: 'Planificación del proyecto (usted la sube)', PLAN_REF: 'Planificación del refuerzo de alertas tempranas' };
-  const grupos = {}; l.forEach(x => (grupos[x.tipo] = grupos[x.tipo] || []).push(x.texto));
-  $('mp-lista').innerHTML = l.length ? Object.keys(grupos).map(k => `<div class="border rounded-2xl p-2"><div class="font-black mb-1">${ico[k] || '•'} ${tit[k] || k}</div>${grupos[k].map(t => `<div>• ${esc(t)}</div>`).join('')}</div>`).join('')
+  const ico = { INSUMOS: '📘', ITEMS: '📘', REFUERZO: '🩹', MEJORA: '📈', PROYECTO: '🧩', PLANIFICACION: '📤', PLAN_PROY: '🧩', PLAN_REF: '📑', PPE: '🤝', ALERTA: '⚠️' }, tit = { INSUMOS: 'Calificaciones por curso', ITEMS: 'Ítems por curso (Inicial / Preparatoria)', PPE: 'Participación Estudiantil', ALERTA: 'Alertas', REFUERZO: 'Refuerzo pedagógico', MEJORA: 'Mejoras', PROYECTO: 'Proyecto / sumativa', PLANIFICACION: 'Planificaciones', PLAN_PROY: 'Planificación del proyecto (usted la sube)', PLAN_REF: 'Planificación del refuerzo de alertas tempranas' };
+  const grupos = {}; l.forEach(x => (grupos[x.tipo] = grupos[x.tipo] || []).push(x));
+  const fila = x => x.lineas && x.lineas.length // v4.44: un bloque por curso
+    ? `<div class="mb-1.5"><div class="font-bold text-indigo-900">📘 ${esc(x.curso)}</div>${x.lineas.map(t => `<div class="pl-5">• ${esc(t)}</div>`).join('')}</div>`
+    : `<div>• ${esc(x.texto)}</div>`;
+  $('mp-lista').innerHTML = l.length ? Object.keys(grupos).map(k => `<div class="border rounded-2xl p-2"><div class="font-black mb-1">${ico[k] || '•'} ${tit[k] || k}</div>${grupos[k].map(fila).join('')}</div>`).join('')
     : '<p class="text-emerald-700 font-bold">✅ No tiene pendientes por ahora.</p>';
   abrirModal('m-pend');
 }
@@ -2684,7 +2687,7 @@ async function cargarPendDoc() {
     const l = S.pdoc = await apiT('apiPendientesDocentes', $('pd-jor').value), puede = !(S.cat.bloqueos || []).includes('SEG_CORREO');
     $('pd-area').innerHTML = `<div class="overflow-x-auto border rounded-2xl max-h-[420px]"><table class="w-full planilla text-[11px]"><thead class="bg-slate-100"><tr><th><input type="checkbox" onchange="document.querySelectorAll('.pd-chk').forEach(c => c.checked = this.checked)"></th><th class="text-left">Docente</th><th>Correo</th><th>Pendientes</th><th class="text-left">Detalle</th></tr></thead><tbody>
       ${l.map(x => `<tr><td>${x.pendientes.length ? `<input type="checkbox" class="pd-chk" value="${esc(x.id)}" ${x.correo ? '' : 'disabled title="Sin correo registrado"'}>` : ''}</td><td style="text-align:left">${esc(x.nombre)}</td><td>${x.correo ? esc(x.correo) : '<span class="text-red-700 font-bold">sin correo</span>'}</td>
-        <td class="font-black ${x.pendientes.length ? 'text-amber-700' : 'text-emerald-700'}">${x.pendientes.length || '✅ 0'}</td><td style="text-align:left">${x.pendientes.length ? `<details><summary class="cursor-pointer">ver</summary>${x.pendientes.map(p => '• ' + esc(p.texto)).join('<br>')}</details>` : ''}</td></tr>`).join('')}</tbody></table></div>
+        <td class="font-black ${x.pendientes.length ? 'text-amber-700' : 'text-emerald-700'}">${x.pendientes.length || '✅ 0'}</td><td style="text-align:left">${x.pendientes.length ? `<details><summary class="cursor-pointer">ver</summary>${x.pendientes.map(p => p.lineas && p.lineas.length ? '<b>' + esc(p.curso) + '</b>' + p.lineas.map(t => '<br>&nbsp;&nbsp;– ' + esc(t)).join('') : '• ' + esc(p.texto)).join('<br>')}</details>` : ''}</td></tr>`).join('')}</tbody></table></div>
       ${puede ? `<div class="mt-2 space-y-1"><label class="lbl">Nota adicional para el correo (opcional)</label><textarea id="pd-nota" class="inp" rows="2"></textarea>
         <div class="flex flex-wrap gap-2"><button onclick="enviarPendDoc(false)" class="btn btn-warn">✉️ Enviar a seleccionados</button><button onclick="enviarPendDoc(true)" class="btn btn-sec">✉️ Enviar a todos con pendientes</button></div></div>` : '<p class="text-[11px] text-slate-500 mt-1">El envío por correo está bloqueado por el Administrador.</p>'}`;
   });
@@ -2883,6 +2886,7 @@ function pintarConfAdmin38(c) {
       <div class="border rounded-xl p-2 space-y-1"><div class="font-bold">📅 Aviso al ingresar y plazos</div>
         <label class="flex items-center gap-2">Mostrar las fechas de los próximos <input id="ca-recd" type="number" min="1" max="30" class="inp" style="width:70px" value="${c.recDias}"> días</label>
         <label class="flex items-center gap-2">Planificación del refuerzo: hasta <input id="ca-refd" type="number" min="0" max="60" class="inp" style="width:70px" value="${c.refPlanDias}"> día(s) después del cierre del corte</label>
+        <label class="flex items-center gap-2">Pendientes del docente: «aún no registra insumos» de un corte se avisa desde <input id="ca-pend" type="number" min="0" max="120" class="inp" style="width:70px" value="${c.pendDias}"> día(s) antes de su cierre (los insumos incompletos se avisan siempre)</label>
         <label class="flex items-center gap-2">Planificación con observaciones: se puede subir la corrección <input id="ca-corr" type="number" min="0" max="60" class="inp" style="width:70px" value="${c.corrDias}"> día(s) después de la observación (aunque ya pasó la fecha límite)</label></div></div>
     <div class="border rounded-xl p-2"><div class="font-bold">🗂️ Tipos de actividad del Cronograma escolar que generan recordatorio</div>
       <div class="text-[10px] text-slate-500 mb-1">Inicio y fin de trimestre, cierre de cortes, fechas de planificaciones y de proyectos salen solos del sistema. Aquí puede sumar tipos del cronograma (por ejemplo «Entrega de informes»). El cronograma solo se lee.</div>
@@ -2891,7 +2895,7 @@ function pintarConfAdmin38(c) {
 }
 async function guardarConfAdmin38() {
   const mapa = {}; document.querySelectorAll('.ca-ct').forEach(x => { if (x.value) mapa[x.dataset.t] = x.value; });
-  const x = { sabanaDocentes: $('ca-sab').value === 'SI', carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, corrDias: $('ca-corr').value, cronoMapa: mapa };
+  const x = { sabanaDocentes: $('ca-sab').value === 'SI', carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, corrDias: $('ca-corr').value, pendDias: $('ca-pend').value, cronoMapa: mapa };
   await run(async () => { const r = await apiT('apiGuardarConfAdmin', x); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
 }
 async function guardarConfAdmin() {
