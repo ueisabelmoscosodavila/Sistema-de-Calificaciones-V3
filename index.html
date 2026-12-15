@@ -1531,7 +1531,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.46';
+const VERSION_CLIENTE = '4.47';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -4724,7 +4724,7 @@ function renderCualitativa(d) {
     let c = '';
     ind.forEach((_, k) => { c += `<td><select class="border rounded p-1 text-[11px] font-bold" data-i="${i}" data-k="${k}" ${dis}>${opts(escala.map(x => ({ v: x, t: x })), e.valores[k], '—')}</select></td>`; });
     const sel = tipo === 'OPTATIVA' ? `<select id="qc-${i}" class="border rounded p-1 text-[11px] font-bold" ${dis}>${opts(LETRAS.slice().reverse(), e.calif, '—')}</select>`
-      : tipo === 'AIA' ? `<select id="qc-${i}" data-manual="${e.calif ? 1 : 0}" class="border rounded p-1 text-[11px] font-bold max-w-[260px]" ${dis} onchange="this.dataset.manual=this.value?1:0">${opts(LETRAS.slice().reverse().map(l => ({ v: l, t: l + ' – ' + (S.cat.descAIA[l] || '') })), e.calif, '— Comportamiento —')}</select><div id="qcs-${i}" class="text-[9px] text-slate-500 font-normal"></div>` : '';
+      : tipo === 'AIA' ? `<input type="hidden" id="qc-${i}" value="${esc(e.calif || '')}" data-guardada="${esc(e.calif || '')}"><div id="qcd-${i}" class="text-[11px] font-black text-emerald-800 min-w-[200px] max-w-[280px] leading-tight"></div><div id="qcs-${i}" class="text-[9px] text-slate-500 font-normal"></div>` : ''; // v4.47: el comportamiento sale solo de las habilidades
     return `<tr data-row="${i}"><td>${i + 1}</td><td class="font-semibold">${nomEst(e)}${e.legado ? `<br><span class="text-[9px] text-slate-400">Conducta anterior: ${esc(e.legado)}</span>` : ''}</td>${c}
       ${tipo === 'OPTATIVA' ? '' : `<td id="qs-${i}" class="font-bold"></td>`}<td id="qv-${i}" class="font-black text-emerald-800 text-left">${sel}</td>
       <td><input id="qo-${i}" class="inp" value="${esc(e.obs)}" ${dis}></td>${celdaGrab(i, e.fecha)}</tr>`;
@@ -4740,10 +4740,11 @@ function recalcCual(i) {
   const v = [...$('pl-area').querySelectorAll(`select[data-i="${i}"]`)].map(x => x.value), c = califCualC(d.tipo, v);
   $('qs-' + i).textContent = c.suma === '' ? '' : (d.tipo === 'OVP' ? c.suma + ' (prom. ' + f2(c.prom) + ')' : c.suma);
   if (d.tipo === 'AIA') {
-    // Comportamiento: se propone la calificación calculada con las habilidades; el tutor puede elegir otra de la lista.
-    const s = $('qc-' + i), n = v.filter(Boolean).length;
-    if (s.dataset.manual !== '1' && c.calif) s.value = c.calif;
-    $('qcs-' + i).textContent = c.calif ? 'Según habilidades: ' + c.calif + (n < d.indicadores.length ? ' (incompleto)' : '') : '';
+    // v4.47: el comportamiento sale SOLO de las 9 habilidades (tabla oficial); el tutor no lo elige a mano.
+    const s = $('qc-' + i), n = v.filter(Boolean).length, l = c.calif || (n ? '' : s.dataset.guardada || '');
+    s.value = l;
+    $('qcd-' + i).innerHTML = l ? `<span class="text-base">${esc(l)}</span> <span class="text-[10px] font-normal text-slate-600">${esc(S.cat.descAIA[l] || '')}</span>` : '<span class="font-normal text-slate-400">— Marque las habilidades —</span>';
+    $('qcs-' + i).textContent = c.calif ? (n < d.indicadores.length ? 'Faltan ' + (d.indicadores.length - n) + ' habilidad(es) (incompleto)' : 'Calculado con las ' + n + ' habilidades') : (l ? 'Registrado antes, sin habilidades' : '');
     return;
   }
   $('qv-' + i).textContent = c.calif || (d.tipo === 'OVP' && v.filter(Boolean).length ? '– (faltan indicadores)' : '');
