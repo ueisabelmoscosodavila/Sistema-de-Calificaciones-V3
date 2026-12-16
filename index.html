@@ -1531,7 +1531,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.47';
+const VERSION_CLIENTE = '4.48';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2881,6 +2881,7 @@ function pintarConfAdmin38(c) {
   const rc = c.recordatorio || {};
   $('ca38').innerHTML = `<div class="grid sm:grid-cols-2 gap-3">
       <div class="border rounded-xl p-2"><div class="font-bold">📁 Vicerrectorado puede ver y cambiar las carpetas de Drive</div><div class="text-[10px] text-slate-500 mb-1">Por defecto solo Rectorado ve los enlaces de las carpetas (coordinaciones y carpeta principal) y los cambia.</div>${sel('ca-carv', c.carpetasVice)}</div>
+      <div class="border rounded-xl p-2"><div class="font-bold">⚡ Lectura rápida de calificaciones</div><div class="text-[10px] text-slate-500 mb-1">Con SÍ (por defecto), los informes y boletas leen solo las filas del curso consultado: el resultado es el mismo, pero más rápido. Con NO, se lee la hoja completa como antes. No cambia ni mueve ninguna nota.</div>${sel('ca-rap', c.lecturaRapida)}</div>
       <div class="border rounded-xl p-2"><div class="font-bold">📊 Sábana del curso (todas las asignaturas) para todos los docentes</div><div class="text-[10px] text-slate-500 mb-1">Con NO (por defecto), solo el tutor/a ve las calificaciones de todas las asignaturas de su curso. Con SÍ, también la ven los docentes que dictan clases en ese curso.</div>${sel('ca-sab', c.sabanaDocentes)}</div>
       <div class="border rounded-xl p-2"><div class="font-bold">📢 Comunicados a docentes por correo</div><div class="text-[10px] text-slate-500 mb-1">Con NO, la opción no aparece para nadie. Con SÍ, Rectorado (y Vicerrectorado, solo a su jornada) puede enviarlos desde «Consultar docentes».</div>${sel('ca-com', c.comunicados)}</div>
       <div class="border rounded-xl p-2"><div class="font-bold">✉️ Correo de recordatorio de los lunes (7:00)</div><div class="text-[10px] text-slate-500 mb-1">Cada lunes, cada docente recibe sus pendientes y las fechas de la semana. Apáguelo en vacaciones. Estado: <b class="${rc.activo && rc.alarma === 'SI' ? 'text-emerald-700' : 'text-amber-700'}">${rc.activo ? 'encendido' : 'apagado'}${rc.activo && rc.alarma !== 'SI' ? ' (falta programar la alarma: pulse Guardar)' : ''}</b></div>
@@ -2897,7 +2898,7 @@ function pintarConfAdmin38(c) {
 }
 async function guardarConfAdmin38() {
   const mapa = {}; document.querySelectorAll('.ca-ct').forEach(x => { if (x.value) mapa[x.dataset.t] = x.value; });
-  const x = { sabanaDocentes: $('ca-sab').value === 'SI', carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, corrDias: $('ca-corr').value, pendDias: $('ca-pend').value, cronoMapa: mapa };
+  const x = { lecturaRapida: $('ca-rap').value === 'SI', sabanaDocentes: $('ca-sab').value === 'SI', carpetasVice: $('ca-carv').value === 'SI', comunicados: $('ca-com').value === 'SI', recordatorio: $('ca-rec').value === 'SI', recDias: $('ca-recd').value, refPlanDias: $('ca-refd').value, corrDias: $('ca-corr').value, pendDias: $('ca-pend').value, cronoMapa: mapa };
   await run(async () => { const r = await apiT('apiGuardarConfAdmin', x); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
 }
 async function guardarConfAdmin() {
@@ -5563,9 +5564,10 @@ function mostrarReporte(r) {
       const filas = b.filas.map((x, i) => {
         let area = '';
         if (i === 0 || b.filas[i - 1].area !== x.area) { let n = 1; while (b.filas[i + n] && b.filas[i + n].area === x.area) n++; area = `<td${n > 1 ? ` rowspan="${n}" style="vertical-align:middle"` : ''}>${esc(x.area)}</td>`; }
-        return `<tr>${area}<td>${esc(x.asignatura)}</td>${x.t.map(celda).join('')}${celda(x.prom)}<td>${esc(x.obs)}</td></tr>`;
+        return `<tr>${area}<td>${esc(x.asignatura)}</td>${x.t.map((v, i) => v === '' && x.inc && x.inc[i] ? '<td class="c b" style="color:#b91c1c">Inc.</td>' : celda(v)).join('')}${celda(x.prom)}<td>${esc(x.obs)}</td></tr>`;
       });
-      filas.push(`<tr><td colspan="2" class="b c">PROMEDIO GENERAL</td>${b.promGen.map(v => `<td class="c b">${v === '' ? '' : (typeof v === 'number' ? f2(v) : esc(v))}</td>`).join('')}<td></td><td></td></tr>`);
+      const hayInc = b.filas.some(x => (x.inc || []).some(Boolean)); // v4.48
+      filas.push(`<tr><td colspan="2" class="b c">PROMEDIO GENERAL${hayInc ? '<div style="font-weight:normal;font-size:.85em">(solo con las asignaturas completas)</div>' : ''}</td>${b.promGen.map(v => `<td class="c b">${v === '' ? '' : (typeof v === 'number' ? f2(v) : esc(v))}</td>`).join('')}<td></td><td></td></tr>`);
       // v4.45: primero los periodos pedagógicos y luego las optativas (solo Bachillerato), con nota y letra
       if (b.periodos.length) {
         filas.push(`<tr><th colspan="7" style="text-align:left">PERIODOS PEDAGÓGICOS</th></tr>`);
@@ -5606,9 +5608,10 @@ function mostrarReporte(r) {
           let area = '';
           if (i === 0 || b.filas[i - 1].area !== x.area) { let n = 1; while (b.filas[i + n] && b.filas[i + n].area === x.area) n++; area = `<td${n > 1 ? ` rowspan="${n}" style="vertical-align:middle"` : ''}>${esc(x.area)}</td>`; }
           const d = x.det || {};
-          return `<tr>${area}<td>${esc(x.asignatura)}</td>${conPS ? `<td class="c">${n2(d.promF)}</td><td class="c">${n2(d.pF)}</td><td class="c">${n2(d.sum)}${d.mejora ? '<sup>M</sup>' : ''}</td><td class="c">${n2(d.pS)}</td>` : ''}<td class="c b">${n2(x.t[ti])}</td><td>${esc(x.obs)}</td></tr>`;
+          return `<tr>${area}<td>${esc(x.asignatura)}</td>${conPS ? `<td class="c">${n2(d.promF)}</td><td class="c">${n2(d.pF)}</td><td class="c">${n2(d.sum)}${d.mejora ? '<sup>M</sup>' : ''}</td><td class="c">${n2(d.pS)}</td>` : ''}${x.t[ti] === '' && d.falta ? `<td class="c b" style="color:#b91c1c;font-size:.85em">Incompleta: ${d.falta === 'INSUMOS' ? 'faltan insumos' : 'falta ' + (W.piloto ? 'proyecto' : 'sumativa')}</td>` : `<td class="c b">${n2(x.t[ti])}</td>`}<td>${esc(x.obs)}</td></tr>`;
         });
-        fT.push(`<tr><td colspan="${conPS ? 6 : 2}" class="b c">PROMEDIO GENERAL DEL TRIMESTRE</td><td class="c b">${n2(b.promGen[ti])}</td><td></td></tr>`);
+        const nInc = (b.incompletas || [])[ti] || 0; // v4.48
+        fT.push(`<tr><td colspan="${conPS ? 6 : 2}" class="b c">PROMEDIO GENERAL DEL TRIMESTRE${nInc ? `<div style="font-weight:normal;font-size:.85em">(${nInc} asignatura${nInc === 1 ? '' : 's'} incompleta${nInc === 1 ? '' : 's'}: no se incluye${nInc === 1 ? '' : 'n'})</div>` : ''}</td><td class="c b">${n2(b.promGen[ti])}</td><td></td></tr>`);
         // v4.45: periodos pedagógicos debajo de las áreas y luego las optativas (solo Bachillerato), con nota y letra
         if (b.periodos.length) {
           fT.push(`<tr><th colspan="${nc}" style="text-align:left">PERIODOS PEDAGÓGICOS</th></tr>`);
