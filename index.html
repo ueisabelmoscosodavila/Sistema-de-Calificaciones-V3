@@ -1553,7 +1553,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.51';
+const VERSION_CLIENTE = '4.52';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -3516,7 +3516,8 @@ async function infCurso() {
   cargarCortes('inf-corte', f.jornada, $('inf-trim').value, $('inf-corte').value, f.grado);
   await run(async () => {
     S.inf.asigs = await apiT('apiAsignaturasCurso', f);
-    const docs = []; S.inf.asigs.forEach(a => { if (!docs.find(d => d.v === a.idDocente)) docs.push({ v: a.idDocente, t: a.docente }); });
+    try { S.inf.cualis = f.grado && f.paralelo ? await apiT('apiCualitativasCurso', f) : []; } catch (e) { S.inf.cualis = []; } // v4.52
+    const docs = []; S.inf.asigs.concat(S.inf.cualis || []).forEach(a => { if (!docs.find(d => d.v === a.idDocente)) docs.push({ v: a.idDocente, t: a.docente }); });
     $('inf-doc').innerHTML = opts(docs, '', 'Todos los docentes');
     infAsignaturas();
     const ests = await apiT('apiListarEstudiantes', f);
@@ -3568,7 +3569,10 @@ function pintarAsigInf() {
   if (!$('mi-asig')) return;
   const d = $('inf-doc').value, ini = esIni($('inf-gra').value);
   const l = (S.inf.asigs || []).filter(a => (!d || a.idDocente === d) && (ini || !esCualArt9(a.asignatura)));
-  $('mi-asig').innerHTML = l.length ? l.map(a => `<label class="flex gap-1 items-start"><input type="checkbox" value="${esc(a.asignatura)}" class="mt-0.5"> <span><b>${esc(a.asignatura)}</b> <span class="text-slate-500">– ${esc(a.docente || 'sin docente')}${a.sinDist ? ' <i class="text-amber-700">(sin distributivo)</i>' : ''}</span></span></label>`).join('')
+  // v4.52: en el Informe por asignatura (trimestral) también las optativas, Animación a la lectura y OVP (informe cualitativo)
+  const q = S.infK === 'asig' && !ini && $('mi-op').value !== 'anual_asig' ? (S.inf.cualis || []).filter(a => !d || a.idDocente === d) : [];
+  const lq = q.map(a => `<label class="flex gap-1 items-start"><input type="checkbox" value="${esc('Q|' + a.tipoCual + '|' + a.asignatura)}" class="mt-0.5"> <span><b>${esc(a.nombre || a.asignatura)}</b> <span class="text-violet-700 text-[10px] font-bold">${esc(a.etiqueta)}</span> <span class="text-slate-500">– ${esc(a.docente || 'sin docente')}</span></span></label>`).join('');
+  $('mi-asig').innerHTML = (l.length || lq) ? l.map(a => `<label class="flex gap-1 items-start"><input type="checkbox" value="${esc(a.asignatura)}" class="mt-0.5"> <span><b>${esc(a.asignatura)}</b> <span class="text-slate-500">– ${esc(a.docente || 'sin docente')}${a.sinDist ? ' <i class="text-amber-700">(sin distributivo)</i>' : ''}</span></span></label>`).join('') + lq
     : '<div class="text-slate-400">Elija jornada, curso y paralelo.</div>';
   $('mi-todas').checked = false;
   $('mi-asig-nota').textContent = l.some(a => a.sinDist) ? '«Sin distributivo»: ese docente aún no tiene su distributivo detallado; la asignatura se toma de su ficha. Complete el Distributivo para que salgan solo las asignaturas reales.' : '';
@@ -3591,7 +3595,11 @@ async function genInf() {
   const partes = [], errores = [];
   await run(async () => {
     for (const a of marc) {
-      try { mostrarReporte(await apiT('apiReporte', tipo, Object.assign({}, base, { asignatura: a }))); partes.push($('print-area').innerHTML); }
+      try {
+        if (a.startsWith('Q|')) { const [, tc, as] = a.split('|'); mostrarReporte(await apiT('apiReporte', 'cualitativo', Object.assign({}, base, { tipoCual: tc, asignatura: as }))); } // v4.52
+        else mostrarReporte(await apiT('apiReporte', tipo, Object.assign({}, base, { asignatura: a })));
+        partes.push($('print-area').innerHTML);
+      }
       catch (e) { if (String(e.message || e).includes('SESION_EXPIRADA')) throw e; errores.push(a + ': ' + (e.message || e)); }
     }
     if (!partes.length) throw new Error(errores.join(' · ') || 'Sin datos.');
@@ -5541,7 +5549,8 @@ function mostrarReporte(r) {
     const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${lecN ? (x.notas || []).map(v => `<td class="c">${v === '' || v == null ? '—' : f2(v)}</td>`).join('') + `<td class="c b">${x.nota === '' || x.nota == null ? '—' : f2(x.nota)}</td>` : ''}${(lecN ? [] : x.valores).map(v => `<td class="c">${esc(v || '—')}</td>`).join('')}${r.tipoCual === 'OPTATIVA' || lecN ? '' : `<td class="c">${esc(x.suma)}</td>`}<td class="c b">${esc(x.calif || '—')}</td><td>${esc(x.desc)}</td><td>${esc(x.obs)}</td></tr>`);
     h = encabezado(r, `${nom} – ${F.trimestre}° trimestre`, 'Evaluación cualitativa: no se promedia y no es requisito de promoción (Art. 9 del Acuerdo 82-A)') +
       ficha([['Jornada', F.jornada], ['Curso', curso], ['Docente', r.docente], r.eje ? ['Eje', r.eje] : null, ['Escala', escTxt]]) +
-      tabla(['N°', 'Estudiante'].concat(lecN ? Array.from({ length: nN }, (_, k) => 'Nota ' + (k + 1)).concat(['Promedio']) : r.indicadores.map((t, k) => `${k + 1}. ${esc(t)}`), r.tipoCual === 'OPTATIVA' || lecN ? [] : ['Suma'], ['Valoración', 'Descripción', 'Observación']), filas) +
+      (r.filas.some(x => x.calif || (x.nota !== '' && x.nota != null) || (x.valores || []).some(Boolean)) ? '' : '<div style="padding:6px;margin:4px 0;border:1px solid #f59e0b;background:#fffbeb;font-weight:bold;font-size:11px">⚠️ Sin calificaciones registradas en este curso y trimestre.</div>') + // v4.52
+      tabla(['N°', 'Estudiante'].concat(lecN ? Array.from({ length: nN }, (_, k) => 'Nota ' + (k + 1)).concat(['Promedio (Cuanti)']) : r.indicadores.map((t, k) => `${k + 1}. ${esc(t)}`), r.tipoCual === 'OPTATIVA' || lecN ? [] : ['Suma'], [lecN ? 'Cuali' : 'Valoración', 'Descripción', 'Observación']), filas) +
       (r.obsGeneral ? `<table><tr><th style="width:22%">Observación general</th><td>${esc(r.obsGeneral)}</td></tr></table>` : '') +
       firmas([[r.docente, r.rolDocente || 'Docente', 'REALIZADO'], vice(r)]) + norma(r);
   } else if (r.tipo === 'boleta') {
