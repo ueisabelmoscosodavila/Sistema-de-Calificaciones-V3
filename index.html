@@ -1553,7 +1553,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.53';
+const VERSION_CLIENTE = '4.54';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -5530,7 +5530,8 @@ function mostrarReporte(r) {
     const nExtra = 2 * ((r.lectura ? 1 : 0) + (r.conOVP ? 1 : 0) + OL.length) + (r.conAIA ? 1 : 0);
     const sgl = (x, i) => { const sg = (x.siglas || [])[i]; if (!sg) return '—'; const pc = (x.parciales || [])[i]; return `<b style="color:#b91c1c">${esc(sg)}</b>${pc !== '' && pc !== undefined ? `<br><span style="color:#94a3b8;font-size:.85em">${f2(pc)}</span>` : ''}`; };
     const hayS = r.filas.some(x => (x.siglas || []).some(Boolean));
-    const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td style="white-space:nowrap">${esc(x.nombres)}</td>${x.notas.map((v, i) => `<td class="c ${v !== '' && nivelDe(nv, x.cods[i]) >= nv.length - 2 && !r.cualitativa && v < r.params.notaMin ? 'alerta' : ''}">${v === '' ? sgl(x, i) : f2(v)}${(x.alertas || [])[i] ? ' ⚠️' : ''}</td><td class="c b">${v === '' ? '' : esc(x.cods[i] || '')}</td>`).join('')}<td class="c b">${x.prom === '' ? '—' : f2(x.prom)}${x.nInc ? `<br><span style="font-weight:normal;font-size:.8em;color:#b91c1c">${x.nInc} incompleta${x.nInc === 1 ? '' : 's'}</span>` : ''}</td><td class="c b">${x.prom === '' ? '' : esc(x.promCod || '')}</td>${extraV(x)}</tr>`);
+    // v4.54: el nombre se ajusta a su celda (segunda línea si no cabe); más de 32 letras → 10 % más pequeño
+    const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td style="white-space:normal;overflow-wrap:anywhere;line-height:1.15${String(x.nombres || '').length > 32 ? ';font-size:.9em' : ''}">${esc(x.nombres)}</td>${x.notas.map((v, i) => `<td class="c ${v !== '' && nivelDe(nv, x.cods[i]) >= nv.length - 2 && !r.cualitativa && v < r.params.notaMin ? 'alerta' : ''}">${v === '' ? sgl(x, i) : f2(v)}${(x.alertas || [])[i] ? ' ⚠️' : ''}</td><td class="c b">${v === '' ? '' : esc(x.cods[i] || '')}</td>`).join('')}<td class="c b">${x.prom === '' ? '—' : f2(x.prom)}${x.nInc ? `<br><span style="font-weight:normal;font-size:.8em;color:#b91c1c">${x.nInc} incompleta${x.nInc === 1 ? '' : 's'}</span>` : ''}</td><td class="c b">${x.prom === '' ? '' : esc(x.promCod || '')}</td>${extraV(x)}</tr>`);
     filas.push(`<tr><td colspan="2" class="b c">PROMEDIO DEL CURSO</td>${A.map((a, i) => { const p = promedio(r.filas.map(x => x.notas[i])); return `<td class="c b" colspan="2">${p === '' ? '—' : f2(p)}</td>`; }).join('')}<td class="c b" colspan="2">${f2(promedio(r.filas.map(x => x.prom)))}</td>${nExtra ? `<td colspan="${nExtra}"></td>` : ''}</tr>`);
     if (!r.cualitativa) filas.push(`<tr><td colspan="2" class="b c">Estudiantes con nota &lt; ${r.params.notaMin}</td>${A.map((a, i) => { const v = r.filas.map(x => x.notas[i]); return `<td class="c" colspan="2">${nCon(v) ? bajoMin(v, r.params.notaMin) + ' de ' + nCon(v) : '—'}</td>`; }).join('')}<td class="c" colspan="2">${nCon(r.filas.map(x => x.prom)) ? bajoMin(r.filas.map(x => x.prom), r.params.notaMin) + ' de ' + nCon(r.filas.map(x => x.prom)) : '—'}</td>${nExtra ? `<td colspan="${nExtra}"></td>` : ''}</tr>`); // v4.42
     // v4.51: encabezado de tres filas (asignatura / optativa / Cuanti-Cuali) con títulos en vertical
@@ -5540,7 +5541,7 @@ function mostrarReporte(r) {
     const nPar = A.length + 1 + (r.lectura ? 1 : 0) + (r.conOVP ? 1 : 0) + OL.length;
     const thead = `<thead><tr><th rowspan="3">N°</th><th rowspan="3">Estudiante</th>${A.map(a => par(a, 2)).join('')}${par('Promedio del estudiante', 2)}${r.lectura ? par('Animación a la lectura', 2) : ''}${r.conOVP ? par('Orientación Vocacional y Profesional', 2) : ''}${OL.length ? `<th colspan="${2 * OL.length}">OPTATIVAS</th>` : ''}${r.conAIA ? `<th rowspan="3">${vt('Acompañamiento Integral (comportamiento)')}</th>` : ''}</tr>
       <tr>${ON.map(o => `<th colspan="2">${vt(o)}</th>`).join('')}</tr>
-      <tr>${'<th style="font-size:.8em">Cuanti</th><th style="font-size:.8em">Cuali</th>'.repeat(nPar)}</tr></thead>`;
+      <tr>${'<th style="font-size:.8em">Calif</th><th style="font-size:.8em">Equiv</th>'.repeat(nPar)}</tr></thead>`; // v4.54
     // v4.53: la tabla se ajusta al ancho de la hoja (letra según el número de columnas; ancho fijo)
     const nCols = 2 + 2 * nPar + (r.conAIA ? 1 : 0), fs = nCols > 34 ? 6.5 : nCols > 28 ? 7 : 8;
     const tablaSab = `<table style="font-size:${fs}px;width:100%;table-layout:fixed"><colgroup><col style="width:2.2%"><col style="width:${nCols > 28 ? 13 : 15}%"></colgroup>${thead}<tbody>${filas.join('')}</tbody></table>` +
@@ -5551,7 +5552,7 @@ function mostrarReporte(r) {
     h = encabezado(r, r.anual ? 'Sábana anual de calificaciones del curso' : 'Sábana trimestral de calificaciones del curso', r.periodoTxt) +
       ficha([['Jornada', F.jornada], ['Curso', curso], ['Docente tutor/a', r.tutor], ['Estudiantes', r.filas.length]]) +
       tablaSab +
-      `<div style="font-size:9px;margin-top:3px"><b>Cuanti</b> = calificación cuantitativa · <b>Cuali</b> = equivalencia cualitativa. ${hayS ? '<b>SE</b> = sin evaluación sumativa (debajo, en gris, el promedio de insumos) · <b>SF</b> = sin evaluación formativa: la nota del trimestre se calcula cuando se registre; el promedio del estudiante usa solo las asignaturas completas. ' : ''}${r.anual ? '' : '⚠️ = el estudiante estuvo en alerta en algún corte del trimestre en esa asignatura (el detalle de cortes y proyecto está en el Informe por asignatura). '}Animación a la lectura, OVP, optativas y comportamiento llevan nota y valoración, pero no se promedian (Art. 9).${r.sinDist ? ' Algunas asignaturas se tomaron de la ficha del docente porque aún no tiene distributivo detallado.' : ''}</div>` +
+      `<div style="font-size:9px;margin-top:3px"><b>Calif</b> = calificación cuantitativa · <b>Equiv</b> = equivalencia cualitativa. ${hayS ? '<b>SE</b> = sin evaluación sumativa (debajo, en gris, el promedio de insumos) · <b>SF</b> = sin evaluación formativa: la nota del trimestre se calcula cuando se registre; el promedio del estudiante usa solo las asignaturas completas. ' : ''}${r.anual ? '' : '⚠️ = el estudiante estuvo en alerta en algún corte del trimestre en esa asignatura (el detalle de cortes y proyecto está en el Informe por asignatura). '}Animación a la lectura, OVP, optativas y comportamiento llevan nota y valoración, pero no se promedian (Art. 9).${r.sinDist ? ' Algunas asignaturas se tomaron de la ficha del docente porque aún no tiene distributivo detallado.' : ''}</div>` +
       `<div class="sec" style="margin-top:8px">Tabulación por asignatura – nivel de logro</div>` + tab +
       `<div class="graf">${svgApilado(nv, porAsig, 'Nivel de logro por asignatura', 560)}${svgPromedios(porAsig.map(p => ({ nombre: p.nombre, valor: p.prom })), 'Promedio por asignatura', Math.max(300, 46 * A.length), 210, r.params.notaMin)}</div>` +
       `<div style="font-size:9px;margin-top:3px">Las filas resaltadas son asignaturas con 30 % o más de estudiantes en los dos niveles más bajos.</div>` + tabCualSab(r) +
@@ -5574,7 +5575,7 @@ function mostrarReporte(r) {
     h = encabezado(r, `${nom} – ${F.trimestre}° trimestre`, 'Evaluación cualitativa: no se promedia y no es requisito de promoción (Art. 9 del Acuerdo 82-A)') +
       ficha([['Jornada', F.jornada], ['Curso', curso], ['Docente', r.docente], r.eje ? ['Eje', r.eje] : null, ['Escala', escTxt]]) +
       (r.filas.some(x => x.calif || (x.nota !== '' && x.nota != null) || (x.valores || []).some(Boolean)) ? '' : '<div style="padding:6px;margin:4px 0;border:1px solid #f59e0b;background:#fffbeb;font-weight:bold;font-size:11px">⚠️ Sin calificaciones registradas en este curso y trimestre.</div>') + // v4.52
-      tabla(['N°', 'Estudiante'].concat(lecN ? Array.from({ length: nN }, (_, k) => 'Nota ' + (k + 1)).concat(['Promedio (Cuanti)']) : r.indicadores.map((t, k) => `${k + 1}. ${esc(t)}`), r.tipoCual === 'OPTATIVA' || lecN ? [] : ['Suma'], [lecN ? 'Cuali' : 'Valoración', 'Descripción', 'Observación']), filas) +
+      tabla(['N°', 'Estudiante'].concat(lecN ? Array.from({ length: nN }, (_, k) => 'Nota ' + (k + 1)).concat(['Promedio (Calif)']) : r.indicadores.map((t, k) => `${k + 1}. ${esc(t)}`), r.tipoCual === 'OPTATIVA' || lecN ? [] : ['Suma'], [lecN ? 'Equiv' : 'Valoración', 'Descripción', 'Observación']), filas) +
       (r.obsGeneral ? `<table><tr><th style="width:22%">Observación general</th><td>${esc(r.obsGeneral)}</td></tr></table>` : '') +
       firmas([[r.docente, r.rolDocente || 'Docente', 'REALIZADO'], vice(r)]) + norma(r);
   } else if (r.tipo === 'boleta') {
@@ -5712,7 +5713,7 @@ function mostrarReporte(r) {
     const par2 = (n, l) => `<td class="c">${n === '' || n == null ? '' : (typeof n === 'number' ? f2(n) : esc(n))}</td><td class="c b">${esc(l || '')}</td>`;
     const parNL = o => par2(o ? o.n : '', o ? o.l : '');
     const parInc = (x, i) => x.tN[i] === '' && x.inc && x.inc[i] ? `<td class="c b" style="color:#b91c1c">${x.inc[i] === 'INSUMOS' ? 'SF' : 'SE'}</td><td></td>` : par2(x.tN[i], x.tL[i]);
-    const thCC = '<th style="font-size:.8em">Cuanti</th><th style="font-size:.8em">Cuali</th>';
+    const thCC = '<th style="font-size:.8em">Calif</th><th style="font-size:.8em">Equiv</th>'; // v4.54
     const leyendaCuant = r.cualitativa
       ? 'A+ A- B+ B- = Destreza o aprendizaje alcanzado · C+ C- = En proceso de desarrollo · D+ D- E+ E- = Iniciado (Art. 7)'
       : (r.escalaCuant || []).map(e => `${f2(e.desde)}–${f2(e.hasta)} = ${e.codigo} (${e.desc})`).join(' · ');
