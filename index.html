@@ -1553,7 +1553,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.52';
+const VERSION_CLIENTE = '4.53';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2621,7 +2621,7 @@ function cerrarEventos() {
 }
 function verPendientes() {
   const l = ((S.cat && S.cat.avisos) || {}).pendientes || [];
-  const ico = { INSUMOS: '📘', ITEMS: '📘', REFUERZO: '🩹', MEJORA: '📈', PROYECTO: '🧩', PLANIFICACION: '📤', PLAN_PROY: '🧩', PLAN_REF: '📑', PPE: '🤝', ALERTA: '⚠️', ASISTENCIA: '📅' }, tit = { ASISTENCIA: 'Asistencia sin registrar', INSUMOS: 'Calificaciones por curso', ITEMS: 'Ítems por curso (Inicial / Preparatoria)', PPE: 'Participación Estudiantil', ALERTA: 'Alertas', REFUERZO: 'Refuerzo pedagógico', MEJORA: 'Mejoras', PROYECTO: 'Proyecto / sumativa', PLANIFICACION: 'Planificaciones', PLAN_PROY: 'Planificación del proyecto (usted la sube)', PLAN_REF: 'Planificación del refuerzo de alertas tempranas' };
+  const ico = { INSUMOS: '📘', ITEMS: '📘', REFUERZO: '🩹', MEJORA: '📈', PROYECTO: '🧩', PLANIFICACION: '📤', PLAN_PROY: '🧩', PLAN_REF: '📑', PPE: '🤝', ALERTA: '⚠️', ASISTENCIA: '📅', AIA: '⭐' }, tit = { ASISTENCIA: 'Asistencia sin registrar', AIA: 'Acompañamiento Integral (comportamiento)', INSUMOS: 'Calificaciones por curso', ITEMS: 'Ítems por curso (Inicial / Preparatoria)', PPE: 'Participación Estudiantil', ALERTA: 'Alertas', REFUERZO: 'Refuerzo pedagógico', MEJORA: 'Mejoras', PROYECTO: 'Proyecto / sumativa', PLANIFICACION: 'Planificaciones', PLAN_PROY: 'Planificación del proyecto (usted la sube)', PLAN_REF: 'Planificación del refuerzo de alertas tempranas' };
   const grupos = {}; l.forEach(x => (grupos[x.tipo] = grupos[x.tipo] || []).push(x));
   const fila = x => x.lineas && x.lineas.length // v4.44: un bloque por curso
     ? `<div class="mb-1.5"><div class="font-bold text-indigo-900">📘 ${esc(x.curso)}</div>${x.lineas.map(t => `<div class="pl-5">• ${esc(t)}</div>`).join('')}</div>`
@@ -4397,6 +4397,26 @@ async function genCursoAsig(anual) {
 }
 // ---- v4.10: tabulación y gráficos (SVG dentro del informe: se imprime igual) ----
 const COL_NIV = n => n === 3 ? ['#16a34a', '#f59e0b', '#dc2626'] : ['#16a34a', '#0ea5e9', '#f59e0b', '#dc2626'];
+/** v4.53: tabulación y gráficas cualitativas de la sábana (optativas, lectura, OVP, comportamiento) por bandas. */
+function tabCualSab(r) {
+  const NQ = r.nivelesQ || [{ codigo: 'ALC', letras: ['A+', 'A-', 'B+', 'B-'] }, { codigo: 'PRO', letras: ['C+', 'C-'] }, { codigo: 'INI', letras: ['D+', 'D-', 'E+', 'E-'] }];
+  const prom = ns => { const v = ns.filter(n => n !== '' && n != null && !isNaN(n)).map(Number); return v.length ? Math.floor(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : ''; };
+  const letras = l => String(l || '').split(' / ').map(x => x.trim()).filter(Boolean).slice(-1); // anual: la última letra
+  const items = [];
+  if (r.lectura) items.push({ nombre: 'Animación a la lectura', l: r.filas.map(x => (x.lecNL || {}).l), n: r.filas.map(x => (x.lecNL || {}).n) });
+  if (r.conOVP) items.push({ nombre: 'Orientación Vocacional y Profesional', l: r.filas.map(x => (x.ovpNL || {}).l), n: null });
+  (r.optList || []).forEach((o, k) => items.push({ nombre: (r.optNom || r.optList)[k], l: r.filas.map(x => ((x.optNL || [])[k] || {}).l), n: r.filas.map(x => ((x.optNL || [])[k] || {}).n) }));
+  if (r.conAIA) items.push({ nombre: 'Comportamiento (Acompañamiento Integral)', l: r.filas.map(x => x.aia), n: null });
+  if (!items.length) return '';
+  const filas = items.map(it => { const cods = it.l.flatMap(letras), conteo = contar(NQ, cods), t = conteo.reduce((a, b) => a + b, 0), bajos = conteo[1] + conteo[2];
+    return { nombre: it.nombre, conteo, t, bajos, prom: it.n ? prom(it.n) : '' }; });
+  const tab = `<table><thead><tr><th style="text-align:left">Asignatura cualitativa</th><th>Promedio</th><th>Alcanzado (A+ A- B+ B-)</th><th>En proceso (C+ C-)</th><th>Iniciado (D+ D- E+ E-)</th><th>Con calificación</th><th>% en proceso o iniciado</th></tr></thead><tbody>
+    ${filas.map(p => `<tr class="${p.t && p.bajos / p.t >= 0.3 ? 'alerta' : ''}"><td>${esc(p.nombre)}</td><td class="c b">${p.prom === '' ? '—' : f2(p.prom)}</td>${p.conteo.map(c => `<td class="c">${c}</td>`).join('')}<td class="c">${p.t}</td><td class="c">${p.t ? (p.bajos * 100 / p.t).toFixed(1) + '%' : '—'}</td></tr>`).join('')}</tbody></table>`;
+  const conProm = filas.filter(p => p.prom !== '');
+  return `<div class="sec" style="margin-top:8px">Tabulación de asignaturas cualitativas – nivel de logro (escala cualitativa, Art. 7 y 9; no se promedian)</div>` + tab +
+    `<div class="graf">${svgApilado(NQ, filas.map(p => ({ nombre: p.nombre, conteo: p.conteo })), 'Nivel de logro – asignaturas cualitativas', 560)}${conProm.length ? svgPromedios(conProm.map(p => ({ nombre: p.nombre, valor: p.prom })), 'Promedio – asignaturas cualitativas', Math.max(300, 46 * conProm.length), 210, r.params.notaMin) : ''}</div>` +
+    `<div style="font-size:9px;margin-top:3px">Comportamiento y OVP solo con su letra (sin promedio). Las filas resaltadas tienen 30 % o más de estudiantes en proceso o iniciado.</div>`;
+}
 function nivelDe(niveles, cod) { return niveles.findIndex(nv => nv.letras.includes(cod)); }
 function contar(niveles, cods) { const c = niveles.map(() => 0); cods.forEach(x => { const i = nivelDe(niveles, x); if (i >= 0) c[i]++; }); return c; }
 function tablaTab(niveles, cols) {
@@ -5515,12 +5535,16 @@ function mostrarReporte(r) {
     if (!r.cualitativa) filas.push(`<tr><td colspan="2" class="b c">Estudiantes con nota &lt; ${r.params.notaMin}</td>${A.map((a, i) => { const v = r.filas.map(x => x.notas[i]); return `<td class="c" colspan="2">${nCon(v) ? bajoMin(v, r.params.notaMin) + ' de ' + nCon(v) : '—'}</td>`; }).join('')}<td class="c" colspan="2">${nCon(r.filas.map(x => x.prom)) ? bajoMin(r.filas.map(x => x.prom), r.params.notaMin) + ' de ' + nCon(r.filas.map(x => x.prom)) : '—'}</td>${nExtra ? `<td colspan="${nExtra}"></td>` : ''}</tr>`); // v4.42
     // v4.51: encabezado de tres filas (asignatura / optativa / Cuanti-Cuali) con títulos en vertical
     const vt = t => `<span style="writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;max-height:110px;white-space:normal;line-height:1.05">${esc(t)}</span>`;
-    const par = (t, rs) => `<th colspan="2" rowspan="${rs}">${vt(t)}</th>`;
+    const XD = r.extraDist || []; // v4.53: asignaturas con notas que no están en el distributivo (marca *)
+    const par = (t, rs) => `<th colspan="2" rowspan="${rs}">${vt(t + (XD.includes(t) ? ' *' : ''))}</th>`;
     const nPar = A.length + 1 + (r.lectura ? 1 : 0) + (r.conOVP ? 1 : 0) + OL.length;
     const thead = `<thead><tr><th rowspan="3">N°</th><th rowspan="3">Estudiante</th>${A.map(a => par(a, 2)).join('')}${par('Promedio del estudiante', 2)}${r.lectura ? par('Animación a la lectura', 2) : ''}${r.conOVP ? par('Orientación Vocacional y Profesional', 2) : ''}${OL.length ? `<th colspan="${2 * OL.length}">OPTATIVAS</th>` : ''}${r.conAIA ? `<th rowspan="3">${vt('Acompañamiento Integral (comportamiento)')}</th>` : ''}</tr>
       <tr>${ON.map(o => `<th colspan="2">${vt(o)}</th>`).join('')}</tr>
       <tr>${'<th style="font-size:.8em">Cuanti</th><th style="font-size:.8em">Cuali</th>'.repeat(nPar)}</tr></thead>`;
-    const tablaSab = `<table style="font-size:8px">${thead}<tbody>${filas.join('')}</tbody></table>`;
+    // v4.53: la tabla se ajusta al ancho de la hoja (letra según el número de columnas; ancho fijo)
+    const nCols = 2 + 2 * nPar + (r.conAIA ? 1 : 0), fs = nCols > 34 ? 6.5 : nCols > 28 ? 7 : 8;
+    const tablaSab = `<table style="font-size:${fs}px;width:100%;table-layout:fixed"><colgroup><col style="width:2.2%"><col style="width:${nCols > 28 ? 13 : 15}%"></colgroup>${thead}<tbody>${filas.join('')}</tbody></table>` +
+      (XD.length ? `<div style="font-size:9px;margin-top:2px">* ${XD.map(esc).join(', ')}: tiene calificaciones en este curso pero no está en el distributivo de este paralelo (revise el Distributivo).</div>` : '');
     const porAsig = A.map((a, i) => ({ nombre: a, conteo: contar(nv, r.filas.map(x => x.cods[i])), prom: promedio(r.filas.map(x => x.notas[i])) }));
     const tab = `<table><thead><tr><th style="text-align:left">Asignatura</th><th>Promedio</th>${nv.map(n => `<th>${esc(n.codigo === 'ALC' ? 'Alcanzado' : n.codigo === 'PRO' ? 'En proceso' : n.codigo === 'INI' ? 'Iniciado' : n.codigo)}</th>`).join('')}<th>Con nota</th><th>% en los niveles más bajos</th></tr></thead><tbody>
       ${porAsig.map(p => { const t = p.conteo.reduce((a, b) => a + b, 0), bajos = p.conteo.slice(-2).reduce((a, b) => a + b, 0); return `<tr class="${t && bajos / t >= 0.3 ? 'alerta' : ''}"><td>${esc(p.nombre)}</td><td class="c b">${p.prom === '' ? '—' : f2(p.prom)}</td>${p.conteo.map(c => `<td class="c">${c}</td>`).join('')}<td class="c">${t}</td><td class="c">${t ? (bajos * 100 / t).toFixed(1) + '%' : '—'}</td></tr>`; }).join('')}</tbody></table>`;
@@ -5530,7 +5554,7 @@ function mostrarReporte(r) {
       `<div style="font-size:9px;margin-top:3px"><b>Cuanti</b> = calificación cuantitativa · <b>Cuali</b> = equivalencia cualitativa. ${hayS ? '<b>SE</b> = sin evaluación sumativa (debajo, en gris, el promedio de insumos) · <b>SF</b> = sin evaluación formativa: la nota del trimestre se calcula cuando se registre; el promedio del estudiante usa solo las asignaturas completas. ' : ''}${r.anual ? '' : '⚠️ = el estudiante estuvo en alerta en algún corte del trimestre en esa asignatura (el detalle de cortes y proyecto está en el Informe por asignatura). '}Animación a la lectura, OVP, optativas y comportamiento llevan nota y valoración, pero no se promedian (Art. 9).${r.sinDist ? ' Algunas asignaturas se tomaron de la ficha del docente porque aún no tiene distributivo detallado.' : ''}</div>` +
       `<div class="sec" style="margin-top:8px">Tabulación por asignatura – nivel de logro</div>` + tab +
       `<div class="graf">${svgApilado(nv, porAsig, 'Nivel de logro por asignatura', 560)}${svgPromedios(porAsig.map(p => ({ nombre: p.nombre, valor: p.prom })), 'Promedio por asignatura', Math.max(300, 46 * A.length), 210, r.params.notaMin)}</div>` +
-      `<div style="font-size:9px;margin-top:3px">Las filas resaltadas son asignaturas con 30 % o más de estudiantes en los dos niveles más bajos.</div>` +
+      `<div style="font-size:9px;margin-top:3px">Las filas resaltadas son asignaturas con 30 % o más de estudiantes en los dos niveles más bajos.</div>` + tabCualSab(r) +
       firmas([[r.vicerrector || r.inst.rectora, r.vicerrector ? 'Vicerrector/a – Jornada ' + F.jornada : 'Rectora', 'REVISADO'], [r.tutor, 'Docente tutor/a', '']]) + norma(r);
   } else if (r.tipo === 'trimestral_inicial') {
     orient = 'landscape';
