@@ -1057,13 +1057,25 @@
 </div>
 
 <!-- MODAL CLAVE -->
+<!-- v4.56: MOTIVO DEL CAMBIO (ventana emergente) -->
+<div id="m-motivo" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4" style="z-index:70">
+  <div class="bg-white max-w-md w-full p-5 rounded-3xl space-y-3 text-xs">
+    <h3 class="font-black text-sm">✍️ Motivo del cambio</h3>
+    <p id="mc-txt" class="text-slate-700"></p>
+    <select id="mc-sel" class="inp" onchange="$('mc-otro').classList.toggle('hidden', this.value !== 'OTRO')">
+      <option value="">— Elija el motivo —</option><option>Error de digitación</option><option>Trabajo o evaluación atrasada</option><option>Revisión con el estudiante / representante</option><option>Justificación presentada</option><option value="OTRO">Otro (escribir)</option></select>
+    <input id="mc-otro" class="inp hidden" maxlength="150" placeholder="Escriba el motivo (máximo 150 caracteres)">
+    <p class="text-[10px] text-slate-500">Queda registrado en el historial de cada dato (antes → después, quién y cuándo). Si cancela, no se guarda nada.</p>
+    <div class="flex justify-end gap-2"><button onclick="S._mc && S._mc(null)" class="btn btn-sec">Cancelar</button><button onclick="okMotivo()" class="btn btn-ok">💾 Guardar con este motivo</button></div>
+  </div>
+</div>
 <!-- v4.55: CORREGIR FECHA (ventana emergente) -->
 <div id="m-corrf" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
   <div class="bg-white max-w-md w-full p-5 rounded-3xl space-y-3 text-xs">
     <div class="flex justify-between items-center"><h3 class="font-black text-sm">✏️ Corregir fecha</h3><button onclick="cerrarModal('m-corrf')" class="btn btn-sec">✖</button></div>
-    <div id="cf-info" class="text-slate-600"></div>
-    <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fecha actual</label><input id="cf-antes" class="inp" disabled></div><div><label class="lbl">Nueva fecha «vigente hasta»</label><input id="cf-nueva" type="date" class="inp"></div></div>
-    <div><label class="lbl">Motivo de la corrección (obligatorio)</label><input id="cf-mot" class="inp" placeholder="Ej.: error al digitar la fecha"></div>
+    <div id="cfx-info" class="text-slate-600"></div>
+    <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fecha actual</label><input id="cfx-antes" class="inp" disabled></div><div><label class="lbl">Nueva fecha «vigente hasta»</label><input id="cfx-nueva" type="date" class="inp"></div></div>
+    <div><label class="lbl">Motivo de la corrección (obligatorio)</label><input id="cfx-mot" class="inp" placeholder="Ej.: error al digitar la fecha"></div>
     <p class="text-[10px] text-slate-500">Solo cambia la fecha: lo demás queda igual. Queda registrado en Auditoría (antes → después). Para terminar la apertura use Anular / Cerrar.</p>
     <div class="flex justify-end gap-2"><button onclick="cerrarModal('m-corrf')" class="btn btn-sec">Cancelar</button><button onclick="guardarCorrFecha()" class="btn btn-ok">💾 Guardar fecha</button></div>
   </div>
@@ -1491,11 +1503,36 @@ function api(fn, ...args) {
     }
     if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(API_URL)) return errorApi('Falta configurar API_URL en Index.html (URL que termina en /exec).', ko);
     // text/plain evita la verificación previa CORS; 'omit' no envía las cuentas de Google del navegador.
-    fetch(API_URL, { method: 'POST', redirect: 'follow', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+    const enviar = motivo => fetch(API_URL, { method: 'POST', redirect: 'follow', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(motivo ? { fn, args, motivo } : { fn, args }) })
       .then(r => r.json())
-      .then(r => r.ok ? ok(r.data) : errorApi(r.error, ko))
+      .then(r => {
+        if (r.ok) return ok(r.data);
+        const m = String(r.error || '');
+        if (m.indexOf('MOTIVO_REQUERIDO|') >= 0 && !motivo) { // v4.56: cambio o borrado de datos ya registrados → motivo obligatorio
+          const [, c, b] = m.split('|').map(Number);
+          return pedirMotivo(c || 0, b || 0).then(mt => mt ? enviar(mt) : ko(new Error('Guardado cancelado: no se cambió nada.')));
+        }
+        errorApi(r.error, ko);
+      })
       .catch(e => errorApi('No se pudo conectar con el servidor. Revise su internet. (' + e.message + ')', ko));
+    enviar('');
   });
+}
+// ---- v4.56: ventana «¿Por qué cambia lo ya registrado?» ----
+function pedirMotivo(cam, bor) {
+  return new Promise(res => {
+    const ld = _ld.n; while (_ld.n > 0) cargando(false); // la ventana va encima (se oculta el «cargando»)
+    $('mc-txt').innerHTML = (cam ? `Va a <b>cambiar ${cam}</b> dato(s) ya registrado(s)` : '') + (cam && bor ? ' y ' : (bor ? 'Va a ' : '')) + (bor ? `<b class="text-red-700">BORRAR ${bor}</b> dato(s) ya registrado(s)` : '') + '. ¿Por qué?';
+    $('mc-sel').value = ''; $('mc-otro').value = ''; $('mc-otro').classList.add('hidden');
+    S._mc = mt => { cerrarModal('m-motivo'); for (let i = 0; i < ld; i++) cargando(true); res(mt); };
+    abrirModal('m-motivo');
+  });
+}
+function okMotivo() {
+  const v = $('mc-sel').value, o = $('mc-otro').value.trim();
+  const mt = v === 'OTRO' ? o : v;
+  if (!mt || mt.length < 3) return toast(v === 'OTRO' ? 'Escriba el motivo.' : 'Elija el motivo del cambio.', 'err');
+  S._mc && S._mc(mt);
 }
 const FN_ARCHIVO = ['apiReporte', 'apiListarEstudiantes', 'apiAsignaturasCurso'];
 // v4.11: el docente confirma qué va a guardar (y se le advierte si no corresponde a su distributivo)
@@ -1580,7 +1617,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.55';
+const VERSION_CLIENTE = '4.56';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1734,7 +1771,19 @@ function aplicarLectura() {
   });
   if (S.ses && S.ses.rol === 'DOCENTE' && (S.cat.lectura || []).includes(SUB_FUN[S.sub]) && $('pl-acciones')) $('pl-acciones').querySelectorAll('button').forEach(b => { if (RX_ACCION.test(b.getAttribute('onclick') || '')) b.classList.add('hidden'); });
 }
-new MutationObserver(() => { clearTimeout(S._lt); S._lt = setTimeout(aplicarLectura, 30); }).observe(document.body, { childList: true, subtree: true });
+// v4.56: límites de caracteres en las observaciones (contador «85 / 120»; el servidor también los controla)
+const LIMITES = [['#ot-txt', 250], ['[id^="mo-"]', 120], ['#it-obs', 120], ['[id^="io-"]', 120], ['[id^="robs-"]', 100], ['[id^="qo-"]', 100], ['[id^="ko-"]', 100], ['[id^="aso-"]', 100],
+  ['#ap-mot', 150], ['#apx-mot', 150], ['#cfx-mot', 150], ['#cf-mot', 150], ['#ds-obs', 150], ['#bj-mot', 150]];
+function aplicarLimites() {
+  LIMITES.forEach(([sel, max]) => document.querySelectorAll(sel).forEach(el => {
+    if (!/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.dataset.lim) return;
+    el.dataset.lim = max; el.maxLength = Math.max(max, (el.value || '').length); // lo ya guardado (más largo) se ve completo; solo se puede acortar
+    const c = document.createElement('div'); c.className = 'lim-cont'; c.style.cssText = 'font-size:9px;color:#64748b;text-align:right;line-height:1';
+    const pint = () => { const n = (el.value || '').length; c.textContent = n + ' / ' + max; c.style.color = n > max ? '#b91c1c' : '#64748b'; if (n <= max) el.maxLength = max; };
+    el.addEventListener('input', pint); pint(); el.insertAdjacentElement('afterend', c);
+  }));
+}
+new MutationObserver(() => { clearTimeout(S._lt); S._lt = setTimeout(() => { aplicarLectura(); aplicarLimites(); }, 30); }).observe(document.body, { childList: true, subtree: true });
 const ON_TAB = {
   permisos: () => { if ($('adm-verif') && $('mlv-verificar') && S.ses && S.ses.rol === 'ADMINISTRADOR') { $('adm-verif').appendChild($('mlv-verificar')); $('mlv-verificar').classList.remove('hidden'); iniVerificar(); } cargarConfAdmin(); cargarConfPlan(); cargarPermisos(); cargarRespaldos('rs-adm'); iniHistorial(); cargarAdminExtras(); }, crono: () => cargarCrono(), casos: () => iniCasos(), planif: () => cargarPlanif(), misplan: () => cargarMisPlanif(), ppe: () => cargarPPE(), revplan: () => cargarRevPlan(), notproy: () => initNotProy(), cierretrim: () => iniCierreTrim(), consulta: () => iniConsulta2(), proyectos: () => iniProyectos(), mejoras: () => iniMejoras(), correcciones: () => iniCorrecciones(),
   estudiantes: () => cargarEstudiantes(), docentes: () => cargarDocentes(), periodos: () => { renderPeriodos(); cargarDesbloqueos(); cargarAperturas(); },
@@ -2706,12 +2755,12 @@ async function guardarApertura() {
 async function anularApertura(id) { if (!confirm('¿Anular la apertura ' + id + '? Volverán a regir las fechas del periodo.')) return; await run(async () => { const r = await apiT('apiAnularApertura', id); toast(r.mensaje, 'ok'); cargarAperturas(); }); }
 // ---- v4.55: corregir fecha (apertura general, apertura parcial, desbloqueo por docente) ----
 function corrFecha(tipo, id, antes, info) {
-  S.cf = { tipo, id, antes }; $('cf-info').innerHTML = info || ''; $('cf-antes').value = antes || ''; $('cf-nueva').value = antes || ''; $('cf-mot').value = '';
-  try { $('cf-nueva').min = S.cat.hoy; } catch (e) { /* sin mínimo */ }
+  S.cf = { tipo, id, antes }; $('cfx-info').innerHTML = info || ''; $('cfx-antes').value = antes || ''; $('cfx-nueva').value = antes || ''; $('cfx-mot').value = '';
+  try { $('cfx-nueva').min = S.cat.hoy; } catch (e) { /* sin mínimo */ }
   abrirModal('m-corrf');
 }
 async function guardarCorrFecha() {
-  const c = S.cf || {}, v = $('cf-nueva').value, m = $('cf-mot').value.trim();
+  const c = S.cf || {}, v = $('cfx-nueva').value, m = $('cfx-mot').value.trim();
   if (!v) return toast('Elija la nueva fecha.', 'err');
   if (m.length < 5) return toast('Escriba el motivo de la corrección.', 'err');
   const fn = { AG: 'apiCorregirFechaApertura', AP: 'apiCorregirFechaAperturaTrim', DS: 'apiCorregirFechaDesbloqueo' }[c.tipo];
@@ -3473,7 +3522,7 @@ async function cargarCierreTrim() {
     const r = await apiT('apiCargarCierresTrim', $('ct-jor').value, $('ct-trim').value); S.ct = r;
     const grs = [...new Set(r.cursos.map(c => c.grado))];
     const fila = (c, i) => `<tr class="${c.estado === 'CERRADO' ? 'bg-red-50' : ''}"><td><input type="checkbox" class="ct-chk" data-i="${i}"></td><td style="text-align:left">${esc(c.grado)}</td><td>${esc(c.paralelo)}</td>
-      <td>${c.estado === 'CERRADO' ? '<b class="text-red-700">🔒 CERRADO</b>' : '<b class="text-emerald-700">🟢 Abierto</b>'}</td><td class="text-[11px]">${c.estado === 'CERRADO' ? esc(c.fechaCierre + ' · ' + c.cerradoPor) : (c.fechaReapertura ? 'Reabierto ' + esc(c.fechaReapertura + ' · ' + c.reabiertoPor) : '')}</td><td style="text-align:left" class="text-[11px]">${esc(c.obs || '')}</td></tr>`;
+      <td>${c.estado === 'CERRADO' ? '<b class="text-red-700">🔒 CERRADO</b>' : '<b class="text-emerald-700">🟢 Abierto</b>'}</td><td class="text-[11px]">${c.estado === 'CERRADO' ? esc([c.fechaCierre, c.cerradoPor].filter(Boolean).join(' · ')) : (c.fechaReapertura ? 'Reabierto ' + esc([c.fechaReapertura, c.reabiertoPor].filter(Boolean).join(' · ')) : '')}</td><td style="text-align:left" class="text-[11px]">${esc(c.obs || '')}</td></tr>`;
     // v4.49: selección rápida (toda la jornada, un año completo o paralelos sueltos) y aperturas parciales
     $('ct-area').innerHTML = `<div class="flex flex-wrap gap-2 mb-2 items-center"><span class="font-bold text-[11px]">Selección rápida:</span>
       <button onclick="document.querySelectorAll('.ct-chk').forEach(x=>x.checked=true)" class="btn btn-sec">☑️ Toda la jornada</button>
@@ -3959,6 +4008,7 @@ function verMalla(v) {
   S.mallaVista = v;
   if ((S.cat.bloqueos || []).includes('CONSULTA_DOCENTES')) { $('mlb-consulta').classList.add('hidden'); if (v === 'consulta') v = 'docente'; } // v4.25: el Administrador lo permite o no
   ['docente', 'curso', 'planta', 'oferta', 'malla', 'consulta', 'catalogo', 'verificar'].forEach(x => { $('mlv-' + x).classList.toggle('hidden', x !== v); $('mlb-' + x).className = 'btn ' + (x === v ? 'btn-primary' : 'btn-sec'); });
+  if (v === 'verificar' && $('mlv-catalogo') && $('mlv-verificar').parentElement !== $('mlv-catalogo').parentElement) $('mlv-catalogo').insertAdjacentElement('beforebegin', $('mlv-verificar')); // v4.56
   if (v === 'verificar') iniVerificar(); else if (v === 'malla') cargarMalla(); else if (v === 'curso') cargarDistCurso(); else if (v === 'oferta') cargarOferta(); else if (v === 'docente') asgDocente(); else if (v === 'consulta') iniConsulta(); else if (v === 'catalogo') cargarCatalogo();
 }
 // ---- v4.55: 🔍 Verificar acceso de un docente ----
@@ -5146,8 +5196,6 @@ async function guardarFormativa() {
     id: e.id, insumos: Array.from({ length: NI }, (_, k) => ({ f: qf(i, k, 'f').value.trim(), r: qf(i, k, 'chk').checked ? qf(i, k, 'r').value.trim() : '' }))
   }));
   // v4.49: aviso si se dejan en blanco calificaciones que ya estaban registradas
-  const borradas = S.pl.data.estudiantes.reduce((n, e, i) => n + (e.insumos || []).filter((it, k) => it && String(it.f ?? '').trim() !== '' && filas[i].insumos[k] && filas[i].insumos[k].f === '').length, 0);
-  if (borradas && !confirm('⚠️ Va a BORRAR ' + borradas + ' calificación(es) que ya estaban registradas.\n\nLa nota anterior queda en el historial (Auditoría).\n\n¿Continuar?')) return;
   let ok = false;
   await run(async () => { const r = await apiT('apiGuardarFormativa', S.pl.ctx, filas); toast(r.mensaje, 'ok'); ok = true; S.sucio = false; });
   if (ok) plCargar();
@@ -5211,8 +5259,6 @@ function recalcSum(i) {
 async function guardarSumativa() {
   if ($('pl-area').querySelector('.invalida')) return toast('Corrija los valores marcados en rojo (0 a 10).', 'err');
   const filas = S.pl.data.estudiantes.map((e, i) => ({ id: e.id, sumativa: $('ss-' + i).value.trim(), aplicaMejora: $('sm-' + i).checked, mejora: $('sv-' + i).value.trim() }));
-  const borradas = S.pl.data.estudiantes.filter((e, i) => String(e.sumativa ?? '').trim() !== '' && filas[i].sumativa === '').length; // v4.49
-  if (borradas && !confirm('⚠️ Va a BORRAR ' + borradas + ' calificación(es) sumativa(s) que ya estaban registradas.\n\nLa nota anterior queda en el historial (Auditoría).\n\n¿Continuar?')) return;
   let ok = false;
   await run(async () => { const r = await apiT('apiGuardarSumativa', S.pl.ctx, filas); toast(r.mensaje, 'ok'); ok = true; S.sucio = false; });
   if (ok) plCargar();
