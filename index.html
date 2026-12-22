@@ -1179,7 +1179,7 @@
     <div id="cc-prev"></div>
     <div class="flex gap-2"><button onclick="cerrarModal('m-cambio')" class="btn bg-slate-100 w-1/3">Cerrar</button>
       <button onclick="previoCambio()" class="btn btn-sec w-1/3">🔍 Vista previa</button>
-      <button id="cc-btn" onclick="confirmarCambio()" class="btn btn-primary w-1/3" disabled>✅ Registrar cambio</button></div>
+      <button id="cc-btn" onclick="registrarCambioCurso()" class="btn btn-primary w-1/3 disabled:opacity-40 disabled:cursor-not-allowed" disabled title="Primero pulse 🔍 Vista previa">✅ Registrar cambio</button></div>
     <div id="cc-hist"></div>
   </div>
 </div>
@@ -1989,7 +1989,7 @@ async function previoCambio() {
     $('cc-btn').disabled = false;
   });
 }
-async function confirmarCambio() {
+async function registrarCambioCurso() { // v4.58.1: antes se llamaba igual que otra función de la página y no hacía nada
   const x = datosCambioUI(); x.motivo = $('cc-mot').value.trim();
   if (x.motivo.length < 5) return toast('Escriba el motivo del cambio.', 'err');
   if (!confirm('¿Registrar el cambio? Las calificaciones anteriores no se modifican.')) return;
