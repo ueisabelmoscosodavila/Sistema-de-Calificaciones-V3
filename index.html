@@ -785,6 +785,10 @@
         <button onclick="guardarConfAdmin()" class="btn btn-ok">💾 Guardar</button></div>
       <!-- v4.55: el Administrador también verifica el acceso de un docente (se usa el mismo bloque de la página del distributivo) -->
       <div class="card space-y-2"><h3 class="font-black text-sm">🔍 Vista del docente</h3><div id="adm-verif"></div></div>
+      <!-- v4.58: cambio de jornada o paralelo de un estudiante (el Administrador busca por cédula) -->
+      <div class="card space-y-2"><h3 class="font-black text-sm">🔀 Cambio de jornada o paralelo de un estudiante</h3>
+        <div class="flex gap-2 items-end"><div class="flex-1"><label class="lbl">Cédula del estudiante</label><input id="adm-cc-ced" class="inp font-mono" inputmode="numeric"></div>
+        <button onclick="buscarCambioAdm()" class="btn btn-sec">🔍 Buscar</button></div></div>
       <!-- v4.38: opciones que solo ve el Administrador -->
       <div class="card space-y-2"><h3 class="font-black text-sm">⚙️ Carpetas, comunicados y recordatorios (solo Administrador)</h3>
         <div id="ca38" class="text-xs space-y-2"><p class="text-slate-400">Cargando…</p></div></div>
@@ -1150,6 +1154,33 @@
     <p class="text-[11px] text-slate-500">Dejará de aparecer en planillas, nóminas e informes. Sus calificaciones se conservan y puede reactivarse.</p>
     <div class="flex gap-2"><button onclick="cerrarModal('m-baja')" class="btn bg-slate-100 w-1/2">Cancelar</button>
       <button onclick="confirmarBaja()" class="btn btn-danger w-1/2">Inhabilitar</button></div>
+  </div>
+</div>
+
+<!-- v4.58: MODAL CAMBIO DE JORNADA O PARALELO -->
+<div id="m-cambio" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
+  <div class="bg-white max-w-xl w-full p-5 rounded-3xl space-y-3 text-xs max-h-[95vh] overflow-y-auto">
+    <h3 class="font-black text-sm">🔀 Cambio de jornada o paralelo</h3>
+    <p id="cc-nom" class="font-bold"></p><input type="hidden" id="cc-id">
+    <div class="grid grid-cols-2 gap-2">
+      <div class="p-2 rounded-xl bg-slate-50 border space-y-1"><b>Curso anterior</b>
+        <label class="lbl">Jornada</label><select id="cc-dj" class="inp" onchange="ccSucio()"></select>
+        <label class="lbl">Paralelo</label><select id="cc-dp" class="inp" onchange="ccSucio()"></select></div>
+      <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1"><b>Curso nuevo</b>
+        <label class="lbl">Jornada</label><select id="cc-aj" class="inp" onchange="ccSucio()"></select>
+        <label class="lbl">Paralelo</label><select id="cc-ap" class="inp" onchange="ccSucio()"></select></div>
+    </div>
+    <p class="text-[11px] text-slate-600">Año: <b id="cc-gra"></b> (es el mismo; solo cambia la jornada o el paralelo).</p>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">Fecha del cambio</label><input id="cc-fec" type="date" class="inp" onchange="ccSucio()"></div>
+      <div><label class="lbl">Motivo *</label><input id="cc-mot" class="inp" maxlength="150" placeholder="Ej.: pedido del representante"></div>
+    </div>
+    <p class="text-[11px] text-slate-500">Las calificaciones ya registradas no se cambian: pasan al nuevo curso con el docente que las registró (el docente nuevo las ve, pero no las puede modificar) y desde la fecha del cambio registran los docentes del nuevo curso.</p>
+    <div id="cc-prev"></div>
+    <div class="flex gap-2"><button onclick="cerrarModal('m-cambio')" class="btn bg-slate-100 w-1/3">Cerrar</button>
+      <button onclick="previoCambio()" class="btn btn-sec w-1/3">🔍 Vista previa</button>
+      <button id="cc-btn" onclick="confirmarCambio()" class="btn btn-primary w-1/3" disabled>✅ Registrar cambio</button></div>
+    <div id="cc-hist"></div>
   </div>
 </div>
 
@@ -1630,7 +1661,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.57';
+const VERSION_CLIENTE = '4.58';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1893,6 +1924,7 @@ function renderEstudiantes() {
     <td>${esc(e.origen)}</td><td>${esc(e.nee)}</td><td class="font-bold">${esc(e.nap)}</td>
     <td>${e.estado === 'RETIRADO' ? `<span class="px-2 rounded bg-red-100 text-red-800 font-bold text-[10px]">INHABILITADO</span><br><span class="text-[10px] text-slate-500">${esc(e.motivoBaja)} ${esc(e.fechaBaja)}</span>` : '<span class="px-2 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">ACTIVO</span>'}</td>
     <td class="whitespace-nowrap ${esRectora() ? '' : 'hidden'}"><button onclick="abrirEstudiante('${esc(e.id)}')" class="btn btn-sec py-1">✏️ Modificar</button>
+      ${e.estado === 'RETIRADO' ? '' : `<button onclick="abrirCambio('${esc(e.id)}')" class="btn btn-sec py-1" title="Cambio de jornada o paralelo">🔀 Cambio</button>`}
       ${e.estado === 'RETIRADO' ? `<button onclick="reactivarEstudiante('${esc(e.id)}')" class="btn btn-ok py-1">↩ Reactivar</button>` : `<button onclick="abrirBaja('${esc(e.id)}')" class="btn bg-red-50 text-red-700 border border-red-200 py-1">⛔ Inhabilitar</button>`}</td></tr>`).join('')
     || '<tr><td colspan="11" class="text-center text-slate-400 py-4">Sin estudiantes con esos filtros.</td></tr>';
   $('est-count').textContent = `Mostrando ${lista.length} estudiante(s).`;
@@ -1922,6 +1954,67 @@ async function guardarEstudiante() {
   };
   await run(async () => { const r = await apiT('apiGuardarEstudiante', o); toast(r.mensaje, 'ok'); cerrarModal('m-est'); });
   cargarEstudiantes();
+}
+// ---- v4.58: Cambio de jornada o paralelo ----
+async function buscarCambioAdm() {
+  await run(async () => { const e = await apiT('apiBuscarEstCambio', $('adm-cc-ced').value); abrirCambio(e.id, e); });
+}
+function abrirCambio(id, datos) {
+  const e = datos || (S.ests || []).find(x => x.id === id); if (!e) return;
+  const pars = (S.cat && S.cat.paralelos && S.cat.paralelos.length) ? S.cat.paralelos : ['A', 'B'];
+  $('cc-id').value = e.id; S.ccE = e;
+  $('cc-nom').textContent = e.nombres + ' · ficha actual: ' + e.jornada + ' ' + e.grado + ' ' + e.paralelo;
+  $('cc-dj').innerHTML = opts(['Matutina', 'Vespertina'], e.jornada); $('cc-dp').innerHTML = opts(pars, e.paralelo);
+  $('cc-aj').innerHTML = opts(['Matutina', 'Vespertina'], e.jornada === 'Matutina' ? 'Vespertina' : 'Matutina'); $('cc-ap').innerHTML = opts(pars, e.paralelo);
+  $('cc-gra').textContent = e.grado; $('cc-fec').value = (S.cat && S.cat.hoy) || new Date().toISOString().slice(0, 10); $('cc-mot').value = '';
+  $('cc-prev').innerHTML = '<p class="text-[11px] text-amber-800">Si la ficha ya se cambió a mano, elija como «curso anterior» el curso donde estaba antes.</p>';
+  $('cc-btn').disabled = true; abrirModal('m-cambio'); histCambios();
+}
+function ccSucio() { $('cc-btn').disabled = true; $('cc-prev').innerHTML = ''; }
+function datosCambioUI() {
+  const g = S.ccE.grado;
+  return { id: $('cc-id').value, de: { jornada: $('cc-dj').value, grado: g, paralelo: $('cc-dp').value }, a: { jornada: $('cc-aj').value, grado: g, paralelo: $('cc-ap').value }, fecha: $('cc-fec').value };
+}
+async function previoCambio() {
+  await run(async () => {
+    const r = await apiT('apiPrevioCambioCurso', datosCambioUI()), z = r.resumen, n = z.copiar + z.completar;
+    $('cc-prev').innerHTML = `<div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+      <div><b>${esc(r.estudiante)}</b>: ${esc(r.de)} → <b>${esc(r.a)}</b>, desde el ${esc(r.fecha)}</div>
+      <div>Pasarán al nuevo curso <b>${n}</b> registro(s)${r.detalle ? ': ' + esc(r.detalle) : ''}.</div>
+      ${z.ya ? `<div>${z.ya} ya estaban en el nuevo curso (se dejan como están).</div>` : ''}
+      ${z.conflictos ? `<div class="text-amber-800 font-bold">⚠️ ${z.conflictos} dato(s) ya existen distintos en el nuevo curso: no se reemplazan.</div>` : ''}
+      ${z.sinCorte ? `<div class="text-amber-800">⚠️ ${z.sinCorte} registro(s) no tienen un corte equivalente en el nuevo curso y no se pasan.</div>` : ''}
+      ${r.sinAsig.length ? `<div>Asignaturas que el nuevo curso no tiene (se mostrarán con sus notas anteriores): <b>${esc(r.sinAsig.join(', '))}</b></div>` : ''}
+      ${n || z.ya ? '' : '<div class="text-amber-800">No hay calificaciones en el curso anterior: solo se cambiará la ficha.</div>'}</div>`;
+    $('cc-btn').disabled = false;
+  });
+}
+async function confirmarCambio() {
+  const x = datosCambioUI(); x.motivo = $('cc-mot').value.trim();
+  if (x.motivo.length < 5) return toast('Escriba el motivo del cambio.', 'err');
+  if (!confirm('¿Registrar el cambio? Las calificaciones anteriores no se modifican.')) return;
+  await run(async () => { const r = await apiT('apiCambioCurso', x); toast(r.mensaje, 'ok'); $('cc-btn').disabled = true; $('cc-prev').innerHTML = ''; histCambios(); });
+  if ($('est-body')) try { cargarEstudiantes(); } catch (e) { /* nada */ }
+}
+async function histCambios() {
+  const id = $('cc-id').value; $('cc-hist').innerHTML = '';
+  try {
+    const l = await apiT('apiCambiosEstudiante', id); if (!l.length) return;
+    $('cc-hist').innerHTML = '<div class="font-bold mt-2">Cambios registrados</div>' + l.map(c => `<div class="p-2 mt-1 rounded-xl border ${c.estado === 'ANULADO' ? 'bg-slate-50 text-slate-400' : 'bg-white'}">
+      ${esc(c.de)} → <b>${esc(c.a)}</b> · desde ${esc(c.fecha)} · ${esc(c.motivo)} <span class="text-[10px]">(${esc(c.por)}, ${esc(c.registrado)})</span>
+      ${c.estado === 'ANULADO' ? `<div class="text-[10px]">ANULADO: ${esc(c.anulado)}</div>` : `<div class="mt-1 flex gap-1"><button onclick="fechaCambio('${esc(c.id)}','${esc(c.fecha)}')" class="btn btn-sec py-0.5">📅 Corregir fecha</button>
+      <button onclick="anularCambio('${esc(c.id)}')" class="btn bg-red-50 text-red-700 border border-red-200 py-0.5">↩ Anular</button></div>`}</div>`).join('');
+  } catch (e) { /* sin historial */ }
+}
+async function fechaCambio(id, f) {
+  const n = prompt('Fecha correcta del cambio (aaaa-mm-dd):', f); if (!n) return;
+  const m = prompt('Motivo de la corrección:'); if (!m) return;
+  await run(async () => { const r = await apiT('apiFechaCambioCurso', id, n.trim(), m); toast(r.mensaje, 'ok'); histCambios(); });
+}
+async function anularCambio(id) {
+  const m = prompt('Anular el cambio: la ficha vuelve al curso anterior (no se borra ninguna calificación).\n\nMotivo:'); if (!m) return;
+  await run(async () => { const r = await apiT('apiAnularCambioCurso', id, m); toast(r.mensaje, 'ok'); histCambios(); });
+  if ($('est-body')) try { cargarEstudiantes(); } catch (e) { /* nada */ }
 }
 // ---- Bajas ----
 function abrirBaja(id) {
@@ -4944,7 +5037,9 @@ function plCambio(cargar) {
 }
 /** v4.50: lista de estudiantes habilitados por una apertura parcial (null = todos). */
 function soloEstDe(d) { const ok = d.permiso && d.permiso.editable, extra = d.permisoRef || d.permisoMejora; return ok ? (d.permiso.soloEst || null) : (extra && extra.editable ? (extra.soloEst || null) : null); }
-function estHab(d, e) { const se = soloEstDe(d); return !se || (e && se.includes(e.id)); }
+function estHab(d, e) { if (e && salioEst(e)) return false; const se = soloEstDe(d); return !se || (e && se.includes(e.id)); }
+/** v4.58: estudiante que se cambió a otro curso (sigue en la planilla del docente anterior, solo consulta). */
+function salioEst(e) { return !!(e && String(e.nombres || '').includes('🔀 pasó a')); }
 function avisoNoHab() { return '<div class="p-2 mb-2 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700">🔒 Este estudiante no está incluido en la apertura parcial: solo puede consultar.</div>'; }
 function banner(d) {
   const b = $('pl-banner'), ok = d.permiso.editable, extra = d.permisoRef || d.permisoMejora, okX = !ok && extra && extra.editable;
@@ -4956,6 +5051,12 @@ function banner(d) {
   if (se && d.estudiantes) b.innerHTML += `<div class="mt-1 font-normal">🔒 Solo se pueden editar: <b>${esc(d.estudiantes.filter(e => se.includes(e.id)).map(e => e.nombres).join(', ') || '—')}</b>. Los demás estudiantes están bloqueados.</div>`;
   if (se && d.estudiantes) setTimeout(() => d.estudiantes.forEach((e, i) => { if (se.includes(e.id)) return; const tr = document.querySelector(`#pl-area tr[data-row="${i}"]`);
     if (tr) { tr.querySelectorAll('input,select,textarea').forEach(x => { x.disabled = true; }); tr.classList.add('opacity-50'); } }), 0);
+  // v4.58: quien se cambió de jornada o paralelo se ve en gris y no se puede escribir
+  if (d.estudiantes && d.estudiantes.some(salioEst)) {
+    b.innerHTML += `<div class="mt-1 font-normal">🔀 Los estudiantes marcados «pasó a…» se cambiaron de curso: sus notas se ven, pero ya no se registran aquí.</div>`;
+    setTimeout(() => d.estudiantes.forEach((e, i) => { if (!salioEst(e)) return; const tr = document.querySelector(`#pl-area tr[data-row="${i}"]`);
+      if (tr) { tr.querySelectorAll('input,select,textarea,button').forEach(x => { x.disabled = true; }); tr.classList.add('opacity-50'); } }), 0);
+  }
 }
 async function plCargar() {
   if (!seguirSinGuardar()) return restaurarPlanilla();
@@ -5827,6 +5928,16 @@ function mostrarReporte(r) {
       `<div class="graf">${svgApilado(nv, porAsig, 'Nivel de logro por asignatura', 560)}${svgPromedios(porAsig.map(p => ({ nombre: p.nombre, valor: p.prom })), 'Promedio por asignatura', Math.max(300, 46 * A.length), 210, r.params.notaMin)}</div>` +
       `<div style="font-size:9px;margin-top:3px">Las filas resaltadas son asignaturas con 30 % o más de estudiantes en los dos niveles más bajos.</div>` + tabCualSab(r) +
       firmas([[r.vicerrector || r.inst.rectora, r.vicerrector ? 'Vicerrector/a – Jornada ' + F.jornada : 'Rectora', 'REVISADO'], [r.tutor, 'Docente tutor/a', '']]) + norma(r);
+  } else if (r.tipo === 'trimestral_inicial' && r.porAsig) { // v4.58: informe de una asignatura de Inicial/Preparatoria (Educación Física, ECA…)
+    orient = 'landscape';
+    const nI = r.leyenda.length;
+    const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${x.estados.map((e, k) => k < nI ? `<td class="c b">${esc(e || '—')}</td>` : `<td class="c">${e ? esc(e + ' – ' + (bandaL(e) || INI_TXT[e] || '')) : '—'}</td>`).join('')}<td>${esc(x.obs)}</td></tr>`);
+    h = encabezado(r, `Informe trimestral de destrezas – ${esc(r.asignatura)} – ${F.trimestre}° trimestre`, 'Educación Inicial y Preparatoria (evaluación cualitativa, Art. 6)') +
+      ficha([['Jornada', F.jornada], ['Curso', curso], ['Asignatura', r.asignatura], ['Docente', r.tutor]]) +
+      (nI ? tabla(['N°', 'Estudiante'].concat(r.cortes, ['Observación']), filas) : '<p class="c" style="padding:10px">Esta asignatura aún no tiene destrezas registradas en este curso.</p>') +
+      (nI ? tabla(['N°', 'Ámbito', 'Destreza'], r.leyenda.map(y => `<tr><td class="c">${y.n}</td><td style="font-size:9px">${esc(y.ambito || '')}</td><td style="font-size:9.5px">${esc(y.desc)}</td></tr>`)) : '') +
+      `<div style="font-size:9px;margin-top:3px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no evaluada en el periodo.</div>` +
+      firmas([[r.tutor, 'Docente', 'REALIZADO'], vice(r)]) + norma(r);
   } else if (r.tipo === 'trimestral_inicial') {
     orient = 'landscape';
     const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${x.estados.map(e => `<td class="c">${e ? esc(e + ' – ' + (bandaL(e) || INI_TXT[e] || '')) : '—'}</td>`).join('')}<td>${esc(x.obs)}</td></tr>`);
@@ -5885,7 +5996,7 @@ function mostrarReporte(r) {
     h = r.fichas.map(fi => {
       const T = Number(F.trimestre), lt = (v, k) => k + 1 > T ? '' : esc(v || '');
       const I = r.inst || {}, grad = String(F.grado || '').toUpperCase();
-      const filas = (fi.items || []).map(it => `<tr><td class="b c" style="width:19%;vertical-align:middle;font-size:9px">${esc(String(it.ambito || 'Sin ámbito').toUpperCase())}</td><td style="font-size:9.5px">${esc(it.desc)}</td>${it.t.map((v, k) => `<td class="c b" style="width:6.5%">${lt(v, k)}</td>`).join('')}</tr>`).join('');
+      const filas = (fi.items || []).map(it => `<tr><td class="b c" style="width:19%;vertical-align:middle;font-size:9px">${esc(String(it.ambito || 'Sin ámbito').toUpperCase())}</td><td style="font-size:9.5px">${esc(it.desc)}${it.asignatura ? `<div style="font-size:7.5px;color:#555">${esc(it.asignatura === 'Destrezas (Docente de Aula)' ? 'Docente de aula' : it.asignatura)}</div>` : ''}</td>${it.t.map((v, k) => `<td class="c b" style="width:6.5%">${lt(v, k)}</td>`).join('')}</tr>`).join('');
       const tItems = `<table><thead><tr><th rowspan="2" style="width:19%">ÁMBITO</th><th rowspan="2">DESTREZAS</th><th colspan="3">TRIMESTRES</th></tr><tr><th>I</th><th>II</th><th>III</th></tr></thead><tbody>
         ${filas || `<tr><td colspan="5" class="c" style="padding:8px">Sin destrezas registradas en el ${T}° trimestre.</td></tr>`}</tbody></table>`;
       const tAIA = `<table style="margin-top:6px"><thead><tr><th style="text-align:left">MATERIA</th><th style="width:15%">TRIMESTRE I</th><th style="width:15%">TRIMESTRE II</th><th style="width:15%">TRIMESTRE III</th></tr></thead><tbody>
@@ -5903,6 +6014,7 @@ function mostrarReporte(r) {
         <p style="font-size:9px;margin-top:4px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no evaluada en el periodo.</p>
         ${firmasBase([[I.rectora, 'MÁXIMA AUTORIDAD'], [r.tutor, 'DOCENTE TUTOR/A']])}</div>`;
     }).join('') || '<p>No hay estudiantes.</p>';
+    if ((r.sinItems || []).length) h = `<div class="no-print" style="margin:6px 0;padding:8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;font-size:12px">⚠️ <b>Sin destrezas registradas en este curso:</b> ${esc(r.sinItems.join(' · '))}. Ese docente debe crear sus destrezas (ítems) y registrar las letras en este mismo curso para que salgan en la boleta. (Este aviso no se imprime.)</div>` + h; // v4.58
   } else if (r.tipo === 'seguimiento') {
     orient = 'landscape';
     const filas = r.filas.map((x, n) => `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td><td>${esc(x.cedula)}</td><td>${esc(x.curso)}</td><td>${esc(x.jornada)}</td><td class="b">${esc(x.causas)}</td><td>${esc(x.detalle)}</td><td class="c">${x.comunicaciones}</td></tr>`);
