@@ -546,9 +546,10 @@
       </div>
       <div id="mlv-planta" class="hidden space-y-2">
         <div class="flex flex-wrap items-end gap-2"><div><label class="lbl">Jornada</label><select id="pt-jor" class="inp"></select></div>
+          <div><label class="lbl">Docente</label><select id="pt-doc" class="inp"><option value="">Todos los docentes</option></select></div>
           <button onclick="genPlanta()" class="btn btn-primary">🖨️ Ver / imprimir planta docente</button>
           <button onclick="descargarPlanta()" class="btn btn-ok">⬇️ Descargar en Excel</button></div>
-        <p class="text-[11px] text-slate-500">Docentes, cédula, tutoría, asignaturas por curso con sus horas, otras actividades y carga horaria total.</p>
+        <p class="text-[11px] text-slate-500">Docentes, cédula, tutoría (con su jornada), asignaturas por curso con sus horas (de la malla si no están escritas en el Distributivo), otras actividades y carga horaria total. Por jornada salen solo las clases y horas de esa jornada. El Excel trae además una hoja con una fila por clase.</p>
       </div>
     </div>
 
@@ -1661,7 +1662,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.58';
+const VERSION_CLIENTE = '4.59';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2829,8 +2830,24 @@ function descInsumo(k) {
   _descK = k; $('mdi-tit').textContent = '✎ Insumo I' + k + ' – ¿de qué trata?'; $('mdi-tema').value = x.tema || ''; $('mdi-tipo').value = x.tipo || ''; $('mdi-fecha').value = x.fecha || '';
   abrirModal('m-desc');
 }
+// v4.59: descripción de las notas de optativas, lectura y Participación Estudiantil (usa la misma ventana)
+function descNota(k) {
+  const d = S.pl.data || {}, x = (d.desc || {})['N' + k] || {};
+  if (!(d.permiso && d.permiso.editable)) { if (x.tema) toast('Nota ' + k + ': ' + [x.tema, x.tipo, x.fecha].filter(Boolean).join(' · '), 'ok'); return; }
+  _descK = 'N' + k; $('mdi-tit').textContent = '✎ Nota ' + k + ' – ¿de qué trató la actividad?'; $('mdi-tema').value = x.tema || ''; $('mdi-tipo').value = x.tipo || ''; $('mdi-fecha').value = x.fecha || '';
+  abrirModal('m-desc');
+}
 async function guardarDescInsumo() {
   const k = _descK, x = { tema: $('mdi-tema').value, tipo: $('mdi-tipo').value, fecha: $('mdi-fecha').value };
+  if (String(k).charAt(0) === 'N') {
+    const n = Number(String(k).slice(1));
+    return run(async () => {
+      const r = await apiT('apiGuardarDescNota', S.pl.ctx, S.pl.data.tipo, n, x); toast(r.mensaje, 'ok'); cerrarModal('m-desc');
+      S.pl.data.desc = S.pl.data.desc || {}; S.pl.data.desc[k] = x;
+      const th = document.querySelector(`#pl-area th[data-descn="${n}"]`);
+      if (th) { th.title = [x.tema, x.tipo, x.fecha].filter(Boolean).join(' · '); th.innerHTML = 'Nota ' + n + (x.tema ? `<div class="text-[8px] font-normal text-sky-900 max-w-[72px] truncate mx-auto">${esc(x.tema)}</div>` : '<div class="text-[8px] font-normal text-slate-400">✎ tema</div>'); }
+    });
+  }
   await run(async () => {
     const r = await apiT('apiGuardarDescInsumo', S.pl.ctx, k, x); toast(r.mensaje, 'ok'); cerrarModal('m-desc');
     S.pl.data.desc = S.pl.data.desc || {}; S.pl.data.desc[k] = x;
@@ -3924,7 +3941,8 @@ function iniMalla() {
     $('dc-jor').innerHTML = opts(jornadasDir(false)); $('dc-par').innerHTML = opts(S.cat.paralelos);
     $('dd-doc').innerHTML = opts((S.cat.docentes || []).filter(d => d.estado !== 'INACTIVO').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(d => ({ v: d.id, t: d.nombre })));
   }
-  if (!$('pt-jor').options.length) $('pt-jor').innerHTML = opts(jornadasDir(false));
+  if (!$('pt-jor').options.length) $('pt-jor').innerHTML = (esRectora() ? '<option value="Todas">Todas las jornadas (institución)</option>' : '') + opts(jornadasDir(false)); // v4.59
+  if ($('pt-doc') && $('pt-doc').options.length <= 1) $('pt-doc').innerHTML = '<option value="">Todos los docentes</option>' + (S.cat.docentes || []).filter(d => d.estado !== 'INACTIVO').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(d => `<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join('');
   apiT('apiCargarOferta').then(r => { S.oferta = r.oferta; verMalla(S.mallaVista || 'docente'); }).catch(e => toast(e.message, 'err'));
 }
 // ---- v4.14: asignación desde el docente (1 docente · 2 curso · 3 asignaturas) ----
@@ -4114,16 +4132,21 @@ async function guardarOferta(j) {
   await run(async () => { const r = await apiT('apiGuardarOferta', j, l); toast(r.mensaje, 'ok'); const o = await apiT('apiCargarOferta'); S.oferta = o.oferta; });
 }
 // ---- v4.14: planta docente ----
-async function genPlanta() { await run(async () => mostrarReporte(await apiT('apiReporte', 'planta', { jornada: $('pt-jor').value }))); }
+function filtroPlanta() { return { jornada: $('pt-jor').value, idDocente: ($('pt-doc') && $('pt-doc').value) || '' }; }
+async function genPlanta() { await run(async () => mostrarReporte(await apiT('apiReporte', 'planta', filtroPlanta()))); }
 async function descargarPlanta() {
   if (typeof XLSX === 'undefined') return toast('No se pudo cargar el generador de Excel.', 'err');
   await run(async () => {
-    const r = await apiT('apiReporte', 'planta', { jornada: $('pt-jor').value });
+    const r = await apiT('apiReporte', 'planta', filtroPlanta());
     const filas = [['N°', 'Docente', 'Cédula', 'Correo', 'Jornada', 'Fecha de ingreso', 'Ingreso al magisterio', 'Tutoría', 'Asignaturas (curso · asignatura · horas)', 'Otras actividades', 'Carga horaria total', 'Comisiones']]
       .concat(r.filas.map((x, i) => [i + 1, x.docente, x.cedula, x.correo, x.jornada, x.ingreso, x.magisterio || '', x.tutor, x.clases.join('\n'), x.actividades.join('\n'), x.total, (x.comisiones || []).join('\n')]));
     const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = [5, 30, 12, 26, 11, 12, 12, 14, 60, 40, 10, 40].map(w => ({ wch: w }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Planta docente');
-    XLSX.writeFile(wb, 'Planta_docente_' + $('pt-jor').value + '.xlsx');
+    // v4.59: una fila por clase o actividad (para filtrar y sumar en Excel)
+    const det = [['Docente', 'Cédula', 'Tipo', 'Jornada', 'Curso', 'Asignatura / actividad', 'Horas', 'Nota']].concat((r.detalle || []).map(x => [x.docente, x.cedula, x.tipo, x.jornada, x.curso, x.asignatura, x.horas === '' ? '' : Number(x.horas), x.nota]));
+    const ws2 = XLSX.utils.aoa_to_sheet(det); ws2['!cols'] = [30, 12, 10, 11, 22, 40, 7, 28].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws2, 'Detalle por clase');
+    const dn = $('pt-doc') && $('pt-doc').value ? '_' + ($('pt-doc').selectedOptions[0].textContent || '').replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9]+/g, '_') : '';
+    XLSX.writeFile(wb, 'Planta_docente_' + $('pt-jor').value + dn + '.xlsx');
   });
 }
 function verMalla(v) {
@@ -5132,7 +5155,7 @@ function renderLectura(d) {
       <td id="lv-${i}" class="font-black text-emerald-800"></td>${anualCel(e)}<td><input id="qo-${i}" class="inp" value="${esc(e.obs)}" ${ed ? '' : 'disabled'}></td>${celdaGrab(i, e.fecha)}</tr>`; }).join('');
   $('pl-area').innerHTML = (bloqueadas ? '<div class="aviso-ajenas text-[11px] mb-2 bg-slate-100 border rounded-xl p-2">🔒 Las casillas en gris fueron registradas por otro docente y no se pueden modificar; puede llenar las vacías.</div>' : '') +
     `<div class="text-[11px] text-slate-600 mb-2 bg-violet-50 border border-violet-200 rounded-xl p-2"><b>${esP ? 'Participación Estudiantil' : (esOpt ? 'Optativa' : 'Animación a la lectura')}</b>: registre <b>hasta ${K.length} notas de 0 a 10</b> en el trimestre. Se promedian (promedio simple) y el promedio se convierte en la valoración cualitativa (A+ … E-). En la <b>boleta</b> aparece solo la letra; en los <b>informes de calificaciones</b>, el promedio y la letra. No se promedia con las demás asignaturas ni es requisito de promoción (Art. 9).</div>
-    <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-violet-50"><tr><th>N°</th><th class="text-left min-w-[160px]">Estudiante</th>${K.map(k => `<th>Nota ${k + 1}</th>`).join('')}<th>Promedio</th><th>Valoración</th>${esP ? '<th>Año (T1 · T2 · T3)<br>nota anual · estado</th>' : ''}<th class="min-w-[180px]">Observación</th><th>Drive</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-violet-50"><tr><th>N°</th><th class="text-left min-w-[160px]">Estudiante</th>${K.map(k => { const ds = (d.desc || {})['N' + (k + 1)] || {}; return `<th data-descn="${k + 1}" class="cursor-pointer" onclick="descNota(${k + 1})" title="${esc([ds.tema, ds.tipo, ds.fecha].filter(Boolean).join(' · ') || (ed ? 'Toque para escribir de qué trató esta nota' : ''))}">Nota ${k + 1}${ds.tema ? `<div class="text-[8px] font-normal text-sky-900 max-w-[72px] truncate mx-auto">${esc(ds.tema)}</div>` : (ed ? '<div class="text-[8px] font-normal text-slate-400">✎ tema</div>' : '')}</th>`; }).join('')}<th>Promedio</th><th>Valoración</th>${esP ? '<th>Año (T1 · T2 · T3)<br>nota anual · estado</th>' : ''}<th class="min-w-[180px]">Observación</th><th>Drive</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   $('pl-area').oninput = $('pl-area').onchange = ev => { const m = String(ev.target.id).match(/^ln-(\d+)-\d$/); if (m) recalcLectura(Number(m[1])); };
   d.estudiantes.forEach((e, i) => recalcLectura(i));
   $('pl-acciones').innerHTML = ed ? `<button onclick="guardarCualitativa()" class="btn btn-primary">💾 Guardar ${esP ? 'Participación Estudiantil' : (esOpt ? 'optativa' : 'animación a la lectura')} en Drive</button>` : '';
@@ -5833,10 +5856,12 @@ function mostrarReporte(r) {
     const filas = r.filas.map((x, n) => `<tr class="${x.total > 40 ? 'alerta' : ''}"><td class="c">${n + 1}</td><td>${esc(x.docente)}</td><td>${esc(x.cedula)}</td><td>${esc(x.tutor)}</td>
       <td style="font-size:.9em">${x.clases.map(esc).join('<br>') || '—'}</td><td style="font-size:.9em">${x.actividades.map(esc).join('<br>') || '—'}${(x.comisiones || []).length ? '<br><i>Comisiones: ' + x.comisiones.map(esc).join('; ') + '</i>' : ''}</td><td class="c b">${x.total}</td></tr>`);
     const tot = r.filas.reduce((a, x) => a + Number(x.total || 0), 0);
-    h = encabezado(r, 'Planta docente – Jornada ' + esc(F.jornada), 'Asignaturas, actividades y carga horaria semanal (periodos pedagógicos)') +
-      ficha([['Jornada', F.jornada], ['Docentes', r.filas.length], ['Total de horas asignadas', tot]]) +
+    const avT = r.filas.filter(x => x.avisoTutor); // v4.59: tutoría que no coincide entre ficha y Distributivo (no se imprime)
+    h = (avT.length ? `<div class="no-print" style="margin:6px 0;padding:8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;font-size:12px">⚠️ <b>Revisar tutoría:</b><br>${avT.map(x => esc(x.docente + ': ' + x.avisoTutor)).join('<br>')}<br>(Este aviso no se imprime.)</div>` : '') +
+      encabezado(r, 'Planta docente – ' + esc(r.jornadaTxt || ('Jornada ' + F.jornada)), 'Asignaturas, actividades y carga horaria semanal (periodos pedagógicos)') +
+      ficha([['Jornada', r.jornadaTxt || F.jornada], ['Docentes', r.filas.length], ['Total de horas asignadas', tot]]) +
       tabla(['N°', 'Docente', 'Cédula', 'Tutoría', 'Asignaturas (curso · asignatura · horas)', 'Otras actividades', 'Carga horaria'], filas) +
-      firmas([[r.vicerrector || '', 'Vicerrector/a – Jornada ' + F.jornada, 'ELABORADO'], [r.inst.rectora, 'Rectora', 'APROBADO']]) + norma(r);
+      firmas([[r.todas ? '' : (r.vicerrector || ''), r.todas ? 'Vicerrectorado' : 'Vicerrector/a – Jornada ' + F.jornada, 'ELABORADO'], [r.inst.rectora, 'Rectora', 'APROBADO']]) + norma(r);
   } else if (r.tipo === 'distributivo') {
     orient = 'landscape';
     const filas = r.filas.map((x, n) => `<tr class="${x.total > 40 ? 'alerta' : ''}"><td class="c">${n + 1}</td><td>${esc(x.docente)}</td><td>${esc(x.cedula)}</td><td>${esc(x.jornada)}</td><td>${esc(x.tutor)}</td>
@@ -6464,19 +6489,19 @@ function renderItems(d) {
 function pintarCatItems() {
   const d = S.pl.data, el = $('it-cat'); if (!el) return;
   if (!S.it.cat) { el.innerHTML = ''; return; }
-  const mios = d.items.filter(x => x.mio), otros = d.items.filter(x => !x.mio);
+  const mios = d.items.filter(x => x.mio && x.estado !== 'INACTIVO'), otros = d.items.filter(x => !x.mio && x.estado !== 'INACTIVO'), elim = d.eliminados || []; // v4.59: inactivos = eliminados
   const fila = (x, i) => `<tr data-it="${esc(x.id || '')}">
       <td class="c">${i + 1}</td>
       <td><select class="inp text-[11px] it-amb">${opts(d.ambitos, x.ambito || '', '— Ámbito —')}</select></td>
       <td><textarea class="inp text-[11px] it-desc" rows="2" maxlength="1500" placeholder="Ej.: LL.1.5.1. Predecir el contenido y el uso de diversos textos escritos…">${esc(x.descripcion || '')}</textarea></td>
-      <td><select class="inp text-[11px] it-estd"><option value="ACTIVO" ${x.estado !== 'INACTIVO' ? 'selected' : ''}>Activo</option><option value="INACTIVO" ${x.estado === 'INACTIVO' ? 'selected' : ''}>Inactivo</option></select></td>
-      <td class="c"><label class="text-[10px]" title="${x.usado ? 'Tiene calificaciones: se desactiva, no se borra' : 'Se elimina al guardar'}"><input type="checkbox" class="it-borrar"> ${x.usado ? 'Quitar' : 'Eliminar'}</label></td></tr>`;
+      <td class="c whitespace-nowrap"><button type="button" onclick="eliminarItem(this)" class="btn bg-red-50 text-red-700 border border-red-200 py-0.5 text-[10px]" title="${x.usado ? 'Tiene letras: dejará de mostrarse (quedan guardadas y se puede restaurar)' : 'Se elimina'}">🗑 Eliminar</button></td></tr>`;
   el.innerHTML = `<div class="border border-emerald-200 rounded-2xl p-3 mb-3 bg-white space-y-2">
       <div class="flex justify-between items-center flex-wrap gap-2"><b class="text-xs">📚 Mis ítems de ${esc(d.asignatura)} · ${esc(S.pl.ctx.grado + ' ' + S.pl.ctx.paralelo)}</b>
         <div class="flex gap-2"><button onclick="agregarItem()" class="btn btn-sec py-1">➕ Agregar ítem</button><button onclick="guardarCatItems()" class="btn btn-ok py-1">💾 Guardar ítems</button></div></div>
-      <p class="text-[10px] text-slate-500">Escriba el código junto con la destreza, competencia, saber o indicador. Los ítems valen para los tres trimestres del año; un ítem que ya tiene calificaciones no se borra: queda inactivo.</p>
-      <div class="overflow-x-auto"><table class="w-full planilla text-[11px]"><thead><tr><th>N°</th><th class="min-w-[170px]">Ámbito</th><th class="min-w-[320px]">Destreza, competencia, saber o indicador (con su código)</th><th>Estado</th><th></th></tr></thead>
+      <p class="text-[10px] text-slate-500">Escriba el código junto con la destreza, competencia, saber o indicador. Los ítems valen para los tres trimestres del año. 🗑 Eliminar quita la destreza al instante de la planilla y de las boletas. Si ya tenía letras, quedan guardadas y la puede restaurar desde «🗑 Eliminadas».</p>
+      <div class="overflow-x-auto"><table class="w-full planilla text-[11px]"><thead><tr><th>N°</th><th class="min-w-[170px]">Ámbito</th><th class="min-w-[320px]">Destreza, competencia, saber o indicador (con su código)</th><th></th></tr></thead>
       <tbody id="it-cat-body">${mios.map(fila).join('')}</tbody></table></div>
+      ${elim.length ? `<details><summary class="text-[11px] cursor-pointer text-slate-600">🗑 Eliminadas (${elim.length}) – no salen en la planilla ni en las boletas</summary><ul class="text-[11px] pl-2 space-y-1 mt-1">${elim.map(x => `<li class="flex gap-2 items-start"><button type="button" onclick="restaurarItem('${esc(x.id)}')" class="btn btn-sec py-0.5 text-[10px] whitespace-nowrap">↩ Restaurar</button><span class="text-slate-500">${esc(x.ambito)} – ${esc(x.descripcion)}</span></li>`).join('')}</ul></details>` : ''}
       ${otros.length ? `<details><summary class="text-[11px] cursor-pointer">Ítems de otros docentes en ${esc(d.asignatura)} (${otros.length}, solo lectura)</summary><ul class="text-[11px] list-disc pl-5">${otros.map(x => `<li>${esc(x.ambito)} – ${esc(x.descripcion)} <i class="text-slate-500">(${esc(x.docente)})</i></li>`).join('')}</ul></details>` : ''}
     </div>`;
   S.itFila = fila;
@@ -6489,11 +6514,47 @@ function agregarItem() {
   const t = tb.querySelector('tr:last-child .it-desc'); if (t) t.focus();
 }
 async function guardarCatItems() {
-  const items = [...$('it-cat-body').querySelectorAll('tr')].map(tr => ({ id: tr.dataset.it || '', ambito: tr.querySelector('.it-amb').value, descripcion: tr.querySelector('.it-desc').value.trim(), estado: tr.querySelector('.it-estd').value, borrar: tr.querySelector('.it-borrar').checked }))
+  const items = [...$('it-cat-body').querySelectorAll('tr')].map(tr => ({ id: tr.dataset.it || '', ambito: tr.querySelector('.it-amb').value, descripcion: tr.querySelector('.it-desc').value.trim(), estado: 'ACTIVO', borrar: false }))
     .filter(x => x.id || x.descripcion);
   let ok = false;
   await run(async () => { const r = await apiT('apiGuardarItemsCatalogo', S.pl.ctx, items); toast(r.mensaje, 'ok'); ok = true; S.sucio = false; });
   if (ok) { S.it.cat = false; plCargar(); }
+}
+// v4.59: eliminar / restaurar una destreza al instante
+async function eliminarItem(btn) {
+  const tr = btn.closest('tr'), id = tr.dataset.it;
+  if (!id) { tr.remove(); return; }
+  const x = (S.pl.data.items || []).find(y => y.id === id) || {};
+  if (!confirm('¿Eliminar esta destreza?\n\n' + (x.descripcion || '').slice(0, 160) + '\n\nYa no saldrá en la planilla ni en las boletas.' + (x.usado ? ' Sus letras quedan guardadas y podrá restaurarla.' : ''))) return;
+  let r = null;
+  await run(async () => { r = await apiT('apiEliminarItem', S.pl.ctx, id); toast(r.mensaje, 'ok'); });
+  if (!r) return;
+  for (const o of (r.otros || [])) {
+    if (!confirm('Tiene la misma destreza en el paralelo ' + o.paralelo + '. ¿Eliminarla también allí?')) continue;
+    await run(async () => { const z = await apiT('apiEliminarItem', Object.assign({}, S.pl.ctx, { paralelo: o.paralelo }), o.id); toast('Paralelo ' + o.paralelo + ': ' + z.mensaje, 'ok'); });
+  }
+  recargarItemsCat();
+}
+async function restaurarItem(id) {
+  let ok = false;
+  await run(async () => { const r = await apiT('apiRestaurarItem', S.pl.ctx, id); toast(r.mensaje, 'ok'); ok = true; });
+  if (ok) recargarItemsCat();
+}
+/** Recarga los ítems sin perder lo que el docente esté escribiendo en otras destrezas. */
+async function recargarItemsCat() {
+  const tb = $('it-cat-body'), pend = tb ? [...tb.querySelectorAll('tr')].map(tr => ({ id: tr.dataset.it || '', ambito: tr.querySelector('.it-amb').value, descripcion: tr.querySelector('.it-desc').value })) : [];
+  await run(async () => {
+    const d = await apiT('apiCargarItems', S.pl.ctx);
+    S.pl.data.items = d.items; S.pl.data.eliminados = d.eliminados; S.pl.data.misItems = d.misItems;
+    pintarCatItems();
+    const tb2 = $('it-cat-body'); if (!tb2) return;
+    pend.forEach(p => {
+      const tr = p.id ? tb2.querySelector(`tr[data-it="${p.id}"]`) : null;
+      if (tr) { tr.querySelector('.it-amb').value = p.ambito; tr.querySelector('.it-desc').value = p.descripcion; }
+      else if (!p.id && p.descripcion.trim()) { agregarItem(); const u = tb2.querySelector('tr:last-child'); u.querySelector('.it-amb').value = p.ambito; u.querySelector('.it-desc').value = p.descripcion; }
+    });
+    pintarEstItems();
+  });
 }
 async function copiarItems() {
   let ok = false;
