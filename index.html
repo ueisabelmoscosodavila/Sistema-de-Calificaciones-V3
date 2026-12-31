@@ -1307,7 +1307,7 @@
       <div><label class="lbl">Año de básica / curso</label><select id="bo-gra" class="inp" onchange="boEstudiantes()"></select></div>
       <div><label class="lbl">Paralelo</label><select id="bo-par" class="inp" onchange="boEstudiantes()"></select></div>
       <div class="col-span-2"><label class="lbl">Tamaño de impresión</label><select id="bo-papel" class="inp"><option value="A5">Una boleta por hoja A5</option><option value="A4x2">Dos boletas por hoja A4 (con línea de corte)</option></select></div>
-      <div><label class="lbl">Tipo de boleta</label><select id="bo-modo" class="inp" onchange="$('bo-trim-l').textContent = this.value === 'ANUAL' ? 'Hasta el trimestre' : 'Trimestre'"><option value="TRIMESTRAL">Trimestral (70 % + 30 %)</option><option value="ANUAL">Anual (1°, 2° y 3° trimestre)</option></select></div>
+      <div><label class="lbl">Tipo de boleta</label><select id="bo-modo" class="inp" onchange="$('bo-trim-l').textContent = this.value === 'ANUAL' ? 'Hasta el trimestre' : 'Trimestre'"><option value="TRIMESTRAL">Trimestral (70 % + 30 %)</option><option value="P1">Informe de fin de parcial 1</option><option value="P2">Informe de fin de parcial 2</option><option value="P3">Informe de fin de parcial 3 (Inicial, Preparatoria y Elemental)</option><option value="ANUAL">Anual (1°, 2° y 3° trimestre)</option></select></div>
       <div><label class="lbl" id="bo-trim-l">Trimestre</label><select id="bo-trim" class="inp"></select></div>
       <div class="col-span-2"><label class="lbl">Estudiante</label><select id="bo-est" class="inp"></select></div>
     </div>
@@ -1662,7 +1662,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.59';
+const VERSION_CLIENTE = '4.60';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2225,13 +2225,22 @@ function estadoC(p) {
 }
 function renderPeriodos() {
   S.per = S.cat.periodos.map(p => Object.assign({}, p));
-  pintarPeriodos(); pintarBloqueo();
+  pintarPeriodos(); pintarBloqueo(); avisoCortesUI();
   $('ds-doc').innerHTML = opts(S.cat.docentes.filter(d => d.estado !== 'INACTIVO').map(d => ({ v: d.id, t: d.nombre })), '', '— Seleccione —');
   $('ds-per').innerHTML = opts(S.cat.periodos.filter(p => p.tipo !== 'ANUAL').map(p => ({ v: p.id, t: `${p.nombre} · ${p.jornada} (${p.estado})${p.tipo === 'TRIMESTRE' ? ' – todos sus cortes' : ''}` })));
   $('ds-gra').innerHTML = opts([{ v: 'TODOS', t: 'Todos sus cursos' }].concat(gradosList()));
   $('ds-par').innerHTML = opts([{ v: 'TODOS', t: 'Todos' }].concat(S.cat.paralelos));
   $('ds-asig').innerHTML = opts([{ v: 'TODAS', t: 'Todas sus asignaturas' }].concat(S.cat.materias.filter(m => m !== 'Docente de Aula'), ['Educación Cultural y Artística', 'Destrezas (Docente de Aula)', 'Conducta', 'Cívica y Acompañamiento Integral en el Aula', 'Orientación Vocacional y Profesional']).filter((x, i, a) => a.indexOf(x) === i));
   const d = new Date(); d.setDate(d.getDate() + 3); $('ds-hasta').value = d.toISOString().slice(0, 10);
+}
+/** v4.60: aviso (no cambia nada) si los cortes no coinciden con el Instructivo 2026: 3 parciales en Inicial, Preparatoria y Elemental; 2 en los demás. */
+async function avisoCortesUI() {
+  const tb = $('per-body'); if (!tb) return;
+  let box = $('per-aviso82'); if (!box) { const tbl = tb.closest('table'); if (!tbl) return; tbl.parentElement.insertAdjacentHTML('beforebegin', '<div id="per-aviso82"></div>'); box = $('per-aviso82'); }
+  try {
+    const r = await apiT('apiAvisoCortes');
+    box.innerHTML = (r.avisos || []).length ? `<div class="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px]">⚠️ <b>Instructivo 2026 (desde el ${r.desde}.º trimestre):</b> Inicial, Preparatoria y Elemental necesitan 3 cortes (parciales) por trimestre; Media, Superior y Bachillerato, 2. Use la columna «Grados» para dar cortes propios a unos años.<br>${r.avisos.map(esc).join('<br>')}</div>` : '';
+  } catch (e) { box.innerHTML = ''; }
 }
 function pintarPeriodos() {
   if ($('gc-resumen')) setTimeout(resumenCortes, 0);
@@ -3186,15 +3195,21 @@ function pintarTrimConf(c) {
     <div class="overflow-x-auto mt-1"><table class="planilla text-[11px]"><thead class="bg-slate-50"><tr><th class="text-left">Opción</th><th>1.er trimestre</th><th>2.º trimestre</th><th>3.er trimestre</th></tr></thead><tbody>
     ${fila('Cálculo de la evaluación formativa', 'ca-modoT', c.modoT || {}, [['INSUMOS', 'Promedio de todos los insumos'], ['CORTES', 'Promedio de promedios de corte']])}
     ${fila('Promedio del corte tras el refuerzo', 'ca-refT', c.refModoT || {}, [['JUNTO', 'Insumos + notas del refuerzo'], ['CORTE', 'Promedio del corte + notas del refuerzo']])}</tbody></table></div>
-    ${[1, 2, 3].filter(t => (C[t] || {}).cerrado).map(t => `<div class="text-[10px] text-slate-500">🔒 ${t}° trimestre cerrado: ${esc(C[t].motivo)}.</div>`).join('')}`;
+    ${[1, 2, 3].filter(t => (C[t] || {}).cerrado).map(t => `<div class="text-[10px] text-slate-500">🔒 ${t}° trimestre cerrado: ${esc(C[t].motivo)}.</div>`).join('')}
+    <div class="mt-2 p-2 rounded-xl bg-sky-50 border border-sky-200 text-[11px]"><b>📘 Instructivo de Evaluación 2026</b> (escalas A+…E-, Elemental por parciales, letras por parcial en Inicial y Preparatoria, informes de fin de parcial):
+      rige desde el <select id="ca-82" class="inp" style="width:auto">${[[1, '1.er trimestre'], [2, '2.º trimestre'], [3, '3.er trimestre'], [0, 'no aplicar']].map(o => `<option value="${o[0]}" ${Number(c.desde82) === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+      <div class="text-[10px] text-slate-500">Los trimestres anteriores conservan su regla. Un trimestre cerrado no cambia. Se guarda con «Guardar» de este apartado.</div>
+      ${(c.avisoCortes || []).length ? `<div class="mt-1 p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">⚠️ <b>Revisar cortes en Periodos</b> (el instructivo pide 3 parciales en Inicial, Preparatoria y Elemental, y 2 en Media, Superior y Bachillerato; no se cambia nada solo):<br>${c.avisoCortes.map(esc).join('<br>')}</div>` : ''}</div>`;
 }
 async function guardarConfAdmin() {
   const n = $('ca-resp').value, ms = (document.querySelector('input[name=ca-mej]:checked') || {}).value;
   const modoT = {}, refModoT = {}, camb = [];
   document.querySelectorAll('.ca-modoT:not([disabled])').forEach(x => { modoT[x.dataset.t] = x.value; if (S.confAdm && S.confAdm.modoT[x.dataset.t] !== x.value) camb.push('formativa del ' + x.dataset.t + '° trimestre'); });
   document.querySelectorAll('.ca-refT:not([disabled])').forEach(x => { refModoT[x.dataset.t] = x.value; if (S.confAdm && S.confAdm.refModoT[x.dataset.t] !== x.value) camb.push('refuerzo del ' + x.dataset.t + '° trimestre (se recalculan sus refuerzos)'); });
+  const d82 = $('ca-82') ? $('ca-82').value : ''; // v4.60
+  if (S.confAdm && d82 !== '' && Number(d82) !== Number(S.confAdm.desde82)) camb.push('desde cuándo rige el Instructivo 2026');
   if (camb.length && !confirm('¿Cambiar la regla de: ' + camb.join(', ') + '?\n\nSolo cambia ese trimestre. No se borra ninguna calificación.')) return;
-  await run(async () => { const r = await apiT('apiGuardarConfAdmin', { respaldos: n, mejoraSobre: ms, modoT, refModoT }); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
+  await run(async () => { const r = await apiT('apiGuardarConfAdmin', { respaldos: n, mejoraSobre: ms, modoT, refModoT, desde82: d82 }); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
 }
 async function verTiempos() {
   await run(async () => {
@@ -4506,7 +4521,9 @@ async function genBoletas() {
   const f = { jornada: $('bo-jor').value, grado: $('bo-gra').value, paralelo: $('bo-par').value, trimestre: Number($('bo-trim').value), idEstudiante: $('bo-est').value, modo: $('bo-modo') ? $('bo-modo').value : 'TRIMESTRAL' };
   let ok = false;
   S.boPapel = $('bo-papel') ? $('bo-papel').value : 'A5';
-  await run(async () => { mostrarReporte(await apiT('apiReporte', 'boleta2', f)); ok = true; });
+  const par = /^P\d$/.test(f.modo) ? Number(f.modo.slice(1)) : 0; // v4.60: informe de fin de parcial (Instructivo 2026)
+  if (par) { f.parcial = par; f.modo = 'PARCIAL'; }
+  await run(async () => { mostrarReporte(await apiT('apiReporte', par ? 'boleta_parcial' : 'boleta2', f)); ok = true; });
   S.boPapel = 'A5';
   if (ok) cerrarModal('m-bol');
 }
@@ -4977,8 +4994,19 @@ function restaurarPlanilla() {
   if (S.pl.sub) { S.sub = S.pl.sub; [...$('pl-subs').querySelectorAll('button')].forEach(b => b.className = 'btn ' + (b.getAttribute('onclick').includes(`'${S.sub}'`) ? 'btn-primary' : 'btn-sec')); }
 }
 function plCtx() {
-  return { jornada: $('pl-jor').value, grado: $('pl-gra').value, paralelo: $('pl-par').value, asignatura: $('pl-asig').value, trimestre: Number($('pl-trim').value), corteId: $('pl-corte').value };
+  // v4.60: parcial (Instructivo 2026) para ítems de Inicial/Preparatoria, comportamiento y recomendación del tutor; «auto» = el parcial en curso
+  const k = [$('pl-jor').value, $('pl-gra').value, $('pl-par').value, $('pl-trim').value, S.sub].join('|');
+  if (S.plParKey !== k) { S.plParKey = k; S.plParcial = 'auto'; }
+  return { jornada: $('pl-jor').value, grado: $('pl-gra').value, paralelo: $('pl-par').value, asignatura: $('pl-asig').value, trimestre: Number($('pl-trim').value), corteId: $('pl-corte').value,
+    parcial: ['items', 'cond', 'obst'].includes(S.sub) ? S.plParcial : 0 };
 }
+/** v4.60: botones Parcial 1 · 2 · 3 · Trimestre (desde el trimestre del Instructivo 2026). */
+function barraParcial(d, n, txtT) {
+  if (!d || !d.n82) return '';
+  const act = Number(d.parcial || 0), b = (v, t) => `<button onclick="irParcial(${v})" class="btn py-1 ${act === v ? 'bg-sky-700 text-white' : 'btn-sec'}">${t}</button>`;
+  return `<div class="flex flex-wrap gap-2 items-center mb-2 text-[11px]"><b>Instructivo 2026:</b>${Array.from({ length: n || 3 }, (_, i) => b(i + 1, 'Parcial ' + (i + 1))).join('')}${b(0, txtT || 'Trimestre')}</div>`;
+}
+function irParcial(v) { if (!seguirSinGuardar()) return; S.plParcial = v; plCargar(); }
 function plCascada() {
   const C = S.cat.perfil.clases, uni = l => l.filter((x, i) => l.indexOf(x) === i);
   const sel = (id, l) => { const el = $(id), v = el.value; el.innerHTML = opts(l, l.includes(v) ? v : l[0]); };
@@ -5060,6 +5088,8 @@ function plCambio(cargar) {
 }
 /** v4.50: lista de estudiantes habilitados por una apertura parcial (null = todos). */
 function soloEstDe(d) { const ok = d.permiso && d.permiso.editable, extra = d.permisoRef || d.permisoMejora; return ok ? (d.permiso.soloEst || null) : (extra && extra.editable ? (extra.soloEst || null) : null); }
+/** v4.60: sigla de lo que falta para la nota del trimestre. */
+function sigFalta(f) { return f === 'INSUMOS' ? 'SF' : (f === 'PROYECTO' ? 'SP' : 'SE'); }
 function estHab(d, e) { if (e && salioEst(e)) return false; const se = soloEstDe(d); return !se || (e && se.includes(e.id)); }
 /** v4.58: estudiante que se cambió a otro curso (sigue en la planilla del docente anterior, solo consulta). */
 function salioEst(e) { return !!(e && String(e.nombres || '').includes('🔀 pasó a')); }
@@ -5552,11 +5582,12 @@ function renderConducta(d) {
   S.pl.data = d; banner(d);
   if (!d.estudiantes.length) return sinEstudiantes();
   const dis = d.permiso.editable ? '' : 'disabled';
-  $('pl-area').innerHTML = `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-purple-50"><tr><th>N°</th><th class="text-left">Estudiante</th><th>Evaluación comportamental</th><th>Observación</th><th>Drive</th></tr></thead><tbody>
+  const sugTxt = e => d.n82 && !d.parcial && e.sugerido ? `<div class="text-[10px] text-sky-800">Sugerido (parcial ${e.sugeridoP}): <b>${esc(e.sugerido)}</b>${!e.conducta && d.permiso.editable ? ` <button type="button" class="underline" onclick="$('kc-${d.estudiantes.indexOf(e)}').value='${esc(e.sugerido)}';S.sucio=true">usar</button>` : ''}</div>` : '';
+  $('pl-area').innerHTML = barraParcial(d, d.nParciales, 'Trimestre (lo registra el tutor)') + (d.n82 ? `<div class="text-[11px] mb-2 bg-purple-50 border border-purple-200 rounded-xl p-2">${d.parcial ? `Comportamiento del <b>parcial ${d.parcial}</b>: sale en el informe de fin de ese parcial.` : 'Comportamiento del <b>trimestre</b>: lo decide el tutor; debajo se sugiere el del último parcial registrado.'}</div>` : '') + `<div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-purple-50"><tr><th>N°</th><th class="text-left">Estudiante</th><th>Evaluación comportamental</th><th>Observación</th><th>Drive</th></tr></thead><tbody>
     ${d.estudiantes.map((e, i) => `<tr data-row="${i}"><td>${i + 1}</td><td class="font-semibold">${nomEst(e)}</td>
-      <td><select id="kc-${i}" class="inp" ${dis}>${opts(CONDUCTA, e.conducta, '—')}</select></td>
+      <td><select id="kc-${i}" class="inp" ${dis}>${opts(CONDUCTA, e.conducta, '—')}</select>${sugTxt(e)}</td>
       <td><input id="ko-${i}" class="inp" value="${esc(e.obs)}" ${dis}></td>${celdaGrab(i, e.fecha)}</tr>`).join('')}</tbody></table></div>`;
-  $('pl-acciones').innerHTML = d.permiso.editable ? '<button onclick="guardarConducta()" class="btn bg-purple-800 text-white">💾 Guardar conducta en Drive</button>' : '';
+  $('pl-acciones').innerHTML = d.permiso.editable ? `<button onclick="guardarConducta()" class="btn bg-purple-800 text-white">💾 Guardar ${d.parcial ? 'comportamiento del parcial ' + d.parcial : 'conducta'} en Drive</button>` : '';
 }
 async function guardarConducta() {
   const filas = S.pl.data.estudiantes.map((e, i) => ({ id: e.id, conducta: $('kc-' + i).value, obs: $('ko-' + i).value }));
@@ -5732,13 +5763,13 @@ function mostrarReporte(r) {
     const EL = !!r.elemental; // v4.45: Elemental – todos los insumos y el proyecto pesan igual
     const filas = r.filas.map((x, n) => EL
       ? `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${(x.cortesDet || []).map(celCorte).join('')}<td class="c">${f2(x.proyDisc)}</td><td class="c">${f2(x.proyInterd)}</td><td class="c b">${x.proyNota !== '' && x.proyNota !== undefined ? f2(x.proyNota) : (x.proyDisc !== '' && x.proyDisc !== undefined || x.proyInterd !== '' && x.proyInterd !== undefined ? '<small>pendiente</small>' : '')}</td><td class="c">${x.total || 0}</td><td class="c b">${f2(x.nota)}</td><td>${esc(x.equiv || '')}</td><td>${esc(x.obs || '')}</td></tr>`
-      : `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${(x.cortesDet || []).map(celCorte).join('')}<td class="c">${x.total || 0}</td><td class="c">${f2(x.promF)}</td><td class="c">${f2(x.pF)}</td><td class="c">${f2(x.sum)}</td><td class="c">${f2(x.mejora)}${x.tipoMejora ? `<br><small>${x.tipoMejora === 'DIRECTA' ? 'directa' : 'con refuerzo'}</small>` : ''}</td><td class="c">${f2(x.sumEf)}</td><td class="c">${f2(x.pS)}</td><td class="c b">${x.nota === '' && x.falta ? `<span style="color:#b91c1c">${x.falta === 'INSUMOS' ? 'SF' : 'SE'}</span>` : f2(x.nota)}</td><td>${esc(x.equiv || '')}</td><td>${esc(x.obs || '')}</td></tr>`);
+      : `<tr><td class="c">${n + 1}</td><td>${esc(x.nombres)}</td>${(x.cortesDet || []).map(celCorte).join('')}<td class="c">${x.total || 0}</td><td class="c">${f2(x.promF)}</td><td class="c">${f2(x.pF)}</td><td class="c">${f2(x.sum)}</td><td class="c">${f2(x.mejora)}${x.tipoMejora ? `<br><small>${x.tipoMejora === 'DIRECTA' ? 'directa' : 'con refuerzo'}</small>` : ''}</td><td class="c">${f2(x.sumEf)}</td><td class="c">${f2(x.pS)}</td><td class="c b">${x.nota === '' && x.falta ? `<span style="color:#b91c1c">${sigFalta(x.falta)}</span>` : f2(x.nota)}</td><td>${esc(x.equiv || '')}</td><td>${esc(x.obs || '')}</td></tr>`);
     h = encabezado(r, `Informe trimestral de calificaciones – ${F.trimestre}° trimestre`, 'Resultados cuantitativos y su equivalencia cualitativa') +
       ficha([['Jornada', F.jornada], ['Curso', curso], ['Asignatura', F.asignatura], ['Docente', r.docente], ['Cortes incluidos', r.cortes.map(c => c.nombre).join(', ')]]) +
       tabla(EL ? ['N°', 'Estudiante'].concat((r.cortes || []).map(c => 'Prom. ' + c.nombre), ['Proyecto: nota disciplinar', 'Proyecto: nota interdisciplinar', 'Nota del proyecto (insumo)', 'Total insumos', 'Nota trimestral (100 %)', 'Equivalencia cualitativa', 'Observación'])
         : ['N°', 'Estudiante'].concat((r.cortes || []).map(c => c.nombre), ['Total insumos', 'Prom. formativo', `Formativo ${r.params.pf}%`, labSum(r.params), 'Mejora', labSum(r.params) + ' (con mejora)', labSum(r.params, 1) + ` ${r.params.ps}%`, 'Nota trimestral', 'Equivalencia cualitativa', 'Observación']), filas) +
       (EL ? `<div style="font-size:9px;margin-top:3px">Subnivel Elemental: la nota del trimestre es el promedio de todos los insumos de los cortes y del proyecto [(disciplinar + interdisciplinar) ÷ 2], todos con el mismo peso. Los promedios por corte son referenciales · R = promedio con refuerzo pedagógico (hasta ${f2(r.params.topeRef)}).</div>`
-        : `<div style="font-size:9px;margin-top:3px">Cortes: promedio inicial del corte · R = promedio con refuerzo pedagógico (hasta ${f2(r.params.topeRef)}) · "ins. ref." = insumos con refuerzo.${r.filas.some(x => x.falta) ? ' · <b>SE</b> = sin evaluación sumativa · <b>SF</b> = sin evaluación formativa (la nota del trimestre se calcula cuando se registre).' : ''}</div>`) +
+        : `<div style="font-size:9px;margin-top:3px">Cortes: promedio inicial del corte · R = promedio con refuerzo pedagógico (hasta ${f2(r.params.topeRef)}) · "ins. ref." = insumos con refuerzo.${r.filas.some(x => x.falta) ? ' · <b>SE</b> = sin evaluación sumativa · <b>SF</b> = sin evaluación formativa · <b>SP</b> = sin proyecto (falta la disciplinar o la interdisciplinar) (la nota del trimestre se calcula cuando se registre).' : ''}</div>`) +
       resumenTrim(r) +
       (r.obsGeneral ? `<table><tr><th style="width:22%">Observación general</th><td>${esc(r.obsGeneral)}</td></tr></table>` : '') +
       firmas([[r.docente, 'Docente de asignatura', 'REALIZADO'], vice(r)]) + norma(r);
@@ -5948,7 +5979,7 @@ function mostrarReporte(r) {
     h = encabezado(r, r.anual ? 'Sábana anual de calificaciones del curso' : 'Sábana trimestral de calificaciones del curso', r.periodoTxt) +
       ficha([['Jornada', F.jornada], ['Curso', curso], ['Docente tutor/a', r.tutor], ['Estudiantes', r.filas.length]]) +
       tablaSab +
-      `<div style="font-size:9px;margin-top:3px"><b>Calif</b> = calificación cuantitativa · <b>Equiv</b> = equivalencia cualitativa. ${hayS ? '<b>SE</b> = sin evaluación sumativa (debajo, en gris, el promedio de insumos) · <b>SF</b> = sin evaluación formativa: la nota del trimestre se calcula cuando se registre; el promedio del estudiante usa solo las asignaturas completas. ' : ''}${r.anual ? '' : '⚠️ = el estudiante estuvo en alerta en algún corte del trimestre en esa asignatura (el detalle de cortes y proyecto está en el Informe por asignatura). '}Animación a la lectura, OVP, optativas y comportamiento llevan nota y valoración, pero no se promedian (Art. 9).${r.sinDist ? ' Algunas asignaturas se tomaron de la ficha del docente porque aún no tiene distributivo detallado.' : ''}</div>` +
+      `<div style="font-size:9px;margin-top:3px"><b>Calif</b> = calificación cuantitativa · <b>Equiv</b> = equivalencia cualitativa. ${hayS ? '<b>SE</b> = sin evaluación sumativa (debajo, en gris, el promedio de insumos) · <b>SP</b> = sin proyecto: falta la disciplinar o la interdisciplinar (debajo, en gris, el promedio de insumos) · <b>SF</b> = sin evaluación formativa: la nota del trimestre se calcula cuando se registre; el promedio del estudiante usa solo las asignaturas completas. ' : ''}${r.anual ? '' : '⚠️ = el estudiante estuvo en alerta en algún corte del trimestre en esa asignatura (el detalle de cortes y proyecto está en el Informe por asignatura). '}Animación a la lectura, OVP, optativas y comportamiento llevan nota y valoración, pero no se promedian (Art. 9).${r.sinDist ? ' Algunas asignaturas se tomaron de la ficha del docente porque aún no tiene distributivo detallado.' : ''}</div>` +
       `<div class="sec" style="margin-top:8px">Tabulación por asignatura – nivel de logro</div>` + tab +
       `<div class="graf">${svgApilado(nv, porAsig, 'Nivel de logro por asignatura', 560)}${svgPromedios(porAsig.map(p => ({ nombre: p.nombre, valor: p.prom })), 'Promedio por asignatura', Math.max(300, 46 * A.length), 210, r.params.notaMin)}</div>` +
       `<div style="font-size:9px;margin-top:3px">Las filas resaltadas son asignaturas con 30 % o más de estudiantes en los dos niveles más bajos.</div>` + tabCualSab(r) +
@@ -6016,12 +6047,33 @@ function mostrarReporte(r) {
         <p style="font-size:9.5px;margin-top:4px">${r.cualitativa ? 'Promoción automática en Elemental (Art. 20).' : 'Promedio final = promedio simple de los tres trimestres (Art. 36). Promoción directa con 7,00 o más (Art. 21); supletorio de 4,01 a 6,99 (Art. 23); la junta de docentes resuelve los casos de Básica Media (Art. 27).'}</p>
         ${firmas([[r.inst.rectora, 'Rectora'], [r.tutor, 'Docente tutor/a']])}${norma(r)}</div>`;
     }).join('') || '<p>No hay estudiantes.</p>';
+  } else if (r.tipo === 'boleta_parcial') { // v4.60: informe de fin de parcial (Instructivo 2026, Gráficos 6 a 8)
+    const tit = `Informe de aprendizaje – Fin del parcial ${r.parcial} del ${r.trimestre}.º trimestre${r.enCurso ? ' <span style="color:#b45309">(parcial en curso)</span>' : ''}`;
+    const condTxt = x => x.conducta ? `${esc(x.conducta)} – ${esc(x.conductaTxt)}` : '—';
+    const pags = (r.fichas || []).map(x => {
+      let cuerpo;
+      if (r.inicial) {
+        cuerpo = tabla(['Ámbito', 'Destreza', 'Parcial ' + r.parcial], x.items.map(it => `<tr${it.proyecto ? ' style="background:#f1f5f9"' : ''}><td style="font-size:9px">${esc(it.ambito || '')}</td><td style="font-size:9.5px">${it.proyecto ? '<b>' + esc(it.desc) + '</b>' : esc(it.desc)}${it.asignatura && !it.proyecto ? `<div style="font-size:7.5px;color:#555">${esc(it.asignatura === 'Destrezas (Docente de Aula)' ? 'Docente de aula' : it.asignatura)}</div>` : ''}</td><td class="c b">${esc(it.val || '—')}</td></tr>`)) +
+          `<div style="font-size:8.5px;margin-top:3px"><b>Escala:</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no estudiada${x.items.some(it => it.val === 'SP') ? ' · <b>SP</b> = sin valoración del proyecto' : ''}.</div>`;
+      } else {
+        cuerpo = tabla(['Asignatura', 'Promedio del parcial', 'Equivalencia'], x.materias.map(m => `<tr><td>${esc(m.asignatura)}</td><td class="c b">${m.prom === '' ? `<span style="color:#b91c1c">${esc(m.sigla)}</span>` : f2(m.prom)}</td><td class="c">${m.letra ? esc(m.letra) + ' – ' + esc(m.desc) : ''}</td></tr>`)) +
+          `<div style="font-size:8.5px;margin-top:3px">Promedio simple truncado de los aportes del parcial${r.elemental && r.parcial === r.nParciales ? ' (en este parcial el proyecto cuenta como un aporte)' : ''}.${x.materias.some(m => m.sigla === 'SP') ? ' <b>SP</b> = sin proyecto: falta la disciplinar o la interdisciplinar.' : ''}</div>`;
+      }
+      return `<div class="pagina">${encabezado(r, tit, r.inicial ? 'Evaluación cualitativa' : '')}${ficha([['Estudiante', x.nombres], ['Cédula', x.cedula], ['Curso', curso + ' – ' + F.jornada], ['Tutor/a', r.tutor]])}
+        ${cuerpo}
+        <div style="margin-top:6px;font-size:10px"><b>Comportamiento:</b> ${condTxt(x)}</div>
+        <div style="margin-top:4px;font-size:10px"><b>Recomendaciones para la familia:</b> ${esc(x.recomendacion) || '—'}</div>
+        ${firmasBase([[r.tutor, 'Docente tutor/a', 'ENTREGADO'], ['', 'Representante legal', 'RECIBIDO']])}</div>`;
+    });
+    h = ((r.sinProyecto || []).length ? `<div class="no-print" style="margin:6px 0;padding:8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;font-size:12px">⚠️ <b>Proyecto incompleto</b> en: ${esc(r.sinProyecto.join(', '))}. Falta la nota disciplinar o la interdisciplinar: el último parcial y la nota del trimestre no se calculan hasta completarla. (Este aviso no se imprime.)</div>` : '') +
+      (r.enCurso ? '<div class="no-print" style="margin:6px 0;padding:8px;border:1px solid #93c5fd;background:#eff6ff;border-radius:8px;font-size:12px">ℹ️ El parcial todavía no termina: el informe dice «parcial en curso». (Este aviso no se imprime.)</div>' : '') +
+      (pags.join('') || '<p>No hay estudiantes.</p>');
   } else if (r.tipo === 'ficha_inicial') {
     // v4.33: boleta de Inicial y Preparatoria con el formato institucional (sin los bloques de cortes; esos datos se conservan en el sistema)
     h = r.fichas.map(fi => {
       const T = Number(F.trimestre), lt = (v, k) => k + 1 > T ? '' : esc(v || '');
       const I = r.inst || {}, grad = String(F.grado || '').toUpperCase();
-      const filas = (fi.items || []).map(it => `<tr><td class="b c" style="width:19%;vertical-align:middle;font-size:9px">${esc(String(it.ambito || 'Sin ámbito').toUpperCase())}</td><td style="font-size:9.5px">${esc(it.desc)}${it.asignatura ? `<div style="font-size:7.5px;color:#555">${esc(it.asignatura === 'Destrezas (Docente de Aula)' ? 'Docente de aula' : it.asignatura)}</div>` : ''}</td>${it.t.map((v, k) => `<td class="c b" style="width:6.5%">${lt(v, k)}</td>`).join('')}</tr>`).join('');
+      const filas = (fi.items || []).map(it => `<tr><td class="b c" style="width:19%;vertical-align:middle;font-size:9px">${esc(String(it.ambito || 'Sin ámbito').toUpperCase())}</td><td style="font-size:9.5px">${it.proyecto ? '<b>' + esc(it.desc) + '</b>' : esc(it.desc)}${it.asignatura && !it.proyecto ? `<div style="font-size:7.5px;color:#555">${esc(it.asignatura === 'Destrezas (Docente de Aula)' ? 'Docente de aula' : it.asignatura)}</div>` : ''}</td>${it.t.map((v, k) => `<td class="c b" style="width:6.5%">${lt(v, k)}</td>`).join('')}</tr>`).join('');
       const tItems = `<table><thead><tr><th rowspan="2" style="width:19%">ÁMBITO</th><th rowspan="2">DESTREZAS</th><th colspan="3">TRIMESTRES</th></tr><tr><th>I</th><th>II</th><th>III</th></tr></thead><tbody>
         ${filas || `<tr><td colspan="5" class="c" style="padding:8px">Sin destrezas registradas en el ${T}° trimestre.</td></tr>`}</tbody></table>`;
       const tAIA = `<table style="margin-top:6px"><thead><tr><th style="text-align:left">MATERIA</th><th style="width:15%">TRIMESTRE I</th><th style="width:15%">TRIMESTRE II</th><th style="width:15%">TRIMESTRE III</th></tr></thead><tbody>
@@ -6119,7 +6171,7 @@ function mostrarReporte(r) {
     // v4.51: calificación en dos celdas: Cuanti (nota) | Cuali (letra)
     const par2 = (n, l) => `<td class="c">${n === '' || n == null ? '' : (typeof n === 'number' ? f2(n) : esc(n))}</td><td class="c b">${esc(l || '')}</td>`;
     const parNL = o => par2(o ? o.n : '', o ? o.l : '');
-    const parInc = (x, i) => x.tN[i] === '' && x.inc && x.inc[i] ? `<td class="c b" style="color:#b91c1c">${x.inc[i] === 'INSUMOS' ? 'SF' : 'SE'}</td><td></td>` : par2(x.tN[i], x.tL[i]);
+    const parInc = (x, i) => x.tN[i] === '' && x.inc && x.inc[i] ? `<td class="c b" style="color:#b91c1c">${sigFalta(x.inc[i])}</td><td></td>` : par2(x.tN[i], x.tL[i]);
     const thCC = '<th style="font-size:.8em">Calif</th><th style="font-size:.8em">Equiv</th>'; // v4.54
     const OBA = !!r.obsAsig, tdO = v => OBA ? `<td>${esc(v || '')}</td>` : ''; // v4.57: observaciones por asignatura solo si el Administrador las activa
     const leyendaCuant = r.cualitativa
@@ -6133,7 +6185,7 @@ function mostrarReporte(r) {
         return `<tr>${area}<td>${esc(x.asignatura)}</td>${[0, 1, 2].map(i => parInc(x, i)).join('')}${par2(x.promN, x.promL)}${tdO(x.obs)}</tr>`;
       });
       const hayInc = b.filas.some(x => (x.inc || []).some(Boolean)); // v4.48
-      filas.push(`<tr><td colspan="2" class="b c">PROMEDIO GENERAL${hayInc ? '<div style="font-weight:normal;font-size:.85em">(solo con las asignaturas completas · SE = sin evaluación sumativa · SF = sin evaluación formativa)</div>' : ''}</td>${[0, 1, 2].map(i => par2((b.promGenN || [])[i], (b.promGenL || [])[i])).join('')}<td colspan="2"></td>${OBA ? '<td></td>' : ''}</tr>`);
+      filas.push(`<tr><td colspan="2" class="b c">PROMEDIO GENERAL${hayInc ? '<div style="font-weight:normal;font-size:.85em">(solo con las asignaturas completas · SE = sin evaluación sumativa · SF = sin evaluación formativa · SP = sin proyecto)</div>' : ''}</td>${[0, 1, 2].map(i => par2((b.promGenN || [])[i], (b.promGenL || [])[i])).join('')}<td colspan="2"></td>${OBA ? '<td></td>' : ''}</tr>`);
       // v4.45: primero los periodos pedagógicos y luego las optativas (solo Bachillerato) · v4.51: nota y letra en celdas separadas
       if (b.periodos.length) {
         filas.push(`<tr><th colspan="${OBA ? 11 : 10}" style="text-align:left">PERIODOS PEDAGÓGICOS</th></tr>`);
@@ -6174,10 +6226,10 @@ function mostrarReporte(r) {
           let area = '';
           if (i === 0 || b.filas[i - 1].area !== x.area) { let n = 1; while (b.filas[i + n] && b.filas[i + n].area === x.area) n++; area = `<td${n > 1 ? ` rowspan="${n}" style="vertical-align:middle"` : ''}>${esc(x.area)}</td>`; }
           const d = x.det || {};
-          return `<tr>${area}<td>${esc(x.asignatura)}</td>${conPS ? `<td class="c">${n2(d.promF)}</td><td class="c">${n2(d.pF)}</td><td class="c">${n2(d.sum)}${d.mejora ? '<sup>M</sup>' : ''}</td><td class="c">${n2(d.pS)}</td>` : ''}${x.tN[ti] === '' && d.falta ? `<td class="c b" style="color:#b91c1c">${d.falta === 'INSUMOS' ? 'SF' : 'SE'}</td><td></td>` : par2(x.tN[ti], x.tL[ti])}${tdO(x.obs)}</tr>`;
+          return `<tr>${area}<td>${esc(x.asignatura)}</td>${conPS ? `<td class="c">${n2(d.promF)}</td><td class="c">${n2(d.pF)}</td><td class="c">${n2(d.sum)}${d.mejora ? '<sup>M</sup>' : ''}</td><td class="c">${n2(d.pS)}</td>` : ''}${x.tN[ti] === '' && d.falta ? `<td class="c b" style="color:#b91c1c">${sigFalta(d.falta)}</td><td></td>` : par2(x.tN[ti], x.tL[ti])}${tdO(x.obs)}</tr>`;
         });
         const nInc = (b.incompletas || [])[ti] || 0; // v4.48
-        fT.push(`<tr><td colspan="${conPS ? 6 : 2}" class="b c">PROMEDIO GENERAL DEL TRIMESTRE${nInc ? `<div style="font-weight:normal;font-size:.85em">(${nInc} asignatura${nInc === 1 ? '' : 's'} incompleta${nInc === 1 ? '' : 's'}: no se incluye${nInc === 1 ? '' : 'n'} · SE = sin evaluación sumativa · SF = sin evaluación formativa)</div>` : ''}</td>${par2((b.promGenN || [])[ti], (b.promGenL || [])[ti])}${OBA ? '<td></td>' : ''}</tr>`);
+        fT.push(`<tr><td colspan="${conPS ? 6 : 2}" class="b c">PROMEDIO GENERAL DEL TRIMESTRE${nInc ? `<div style="font-weight:normal;font-size:.85em">(${nInc} asignatura${nInc === 1 ? '' : 's'} incompleta${nInc === 1 ? '' : 's'}: no se incluye${nInc === 1 ? '' : 'n'} · SE = sin evaluación sumativa · SF = sin evaluación formativa · SP = sin proyecto)</div>` : ''}</td>${par2((b.promGenN || [])[ti], (b.promGenL || [])[ti])}${OBA ? '<td></td>' : ''}</tr>`);
         // v4.45: periodos pedagógicos debajo de las áreas y luego las optativas (solo Bachillerato), con nota y letra
         if (b.periodos.length) {
           fT.push(`<tr><th colspan="${nc}" style="text-align:left">PERIODOS PEDAGÓGICOS</th></tr>`);
@@ -6253,7 +6305,7 @@ function mostrarReporte(r) {
       firmas([[r.inst.rectora, 'Rectora'], ['', 'Secretaría']]) + norma(r);
   }
   // v4.8: las boletas se imprimen en A5 vertical; los demás informes siguen en A4
-  const a5 = ['boleta2', 'boleta', 'ficha_inicial'].includes(r.tipo), dos = a5 && r.tipo === 'boleta2' && S.boPapel === 'A4x2';
+  const a5 = ['boleta2', 'boleta', 'ficha_inicial', 'boleta_parcial'].includes(r.tipo), dos = a5 && r.tipo === 'boleta2' && S.boPapel === 'A4x2';
   $('page-size').textContent = dos ? '@page{size:A4 portrait;margin:0}' : (a5 ? (r.tipo === 'boleta2' ? '@page{size:A5 landscape;margin:6mm}' : '@page{size:A5 portrait;margin:6mm}') : `@page{size:A4 ${orient};margin:10mm}`);
   $('print-area').classList.toggle('a5', a5);
   $('print-area').classList.toggle('a4x2', dos);
@@ -6476,7 +6528,7 @@ function renderItems(d) {
   if (!S.it || S.it.key !== key) S.it = { key, idx: 0, cat: !d.misItems };
   if (S.it.idx >= d.estudiantes.length) S.it.idx = 0;
   const mios = d.items.filter(x => x.mio), otros = d.items.filter(x => !x.mio);
-  $('pl-area').innerHTML = `
+  $('pl-area').innerHTML = barraParcial(d, d.nParciales, 'Trimestre (calculado)') + (d.n82 ? `<div class="text-[11px] mb-2 bg-sky-50 border border-sky-200 rounded-xl p-2">${d.parcial ? `Está registrando las letras del <b>parcial ${d.parcial}</b>. La letra del trimestre la calcula el sistema con el promedio de los parciales (NE no cuenta).` : 'Vista del <b>trimestre</b>: las letras se calculan con los parciales y no se escriben aquí; puede escribir la observación del trimestre.'}</div>` : '') + `
     <div class="text-[11px] mb-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2">🧩 <b>${esc(d.asignatura)}</b> · ${d.trimestre}° trimestre · Programa Piloto CNC: cada ítem tiene su <b>ámbito</b> y la <b>destreza, competencia, saber o indicador</b> con su código. Se califica por estudiante: A+ … E- o <b>NE</b> (no evaluado). Solo usted modifica sus ítems y sus calificaciones.</div>
     <div class="flex flex-wrap gap-2 items-center mb-2">
       <button onclick="S.it.cat=!S.it.cat;pintarCatItems()" class="btn btn-sec">📚 Mis ítems (${mios.filter(x => x.estado !== 'INACTIVO').length})</button>
@@ -6583,7 +6635,7 @@ function pintarEstItems() {
   const filas = grupos.map(g => g.its.map((x, j) => {
     const cur = (e.trimestres[t - 1].valores || {})[x.id] || '', aut = (e.trimestres[t - 1].autores || {})[x.id];
     const ajena = cur && aut && aut !== d.idDocente; if (ajena && ed) bloq++;
-    const editable = ed && x.mio && x.estado !== 'INACTIVO' && !ajena;
+    const editable = ed && x.mio && x.estado !== 'INACTIVO' && !ajena && !d.soloObs; // v4.60: en el trimestre las letras se calculan
     return `<tr>${j === 0 ? `<td rowspan="${g.its.length}" class="font-bold text-[10px] text-emerald-900 bg-emerald-50 align-top" style="text-align:left">${esc(g.a || 'Sin ámbito')}</td>` : ''}
       <td style="text-align:left" class="text-[11px]">${esc(x.descripcion)}${x.mio ? '' : ` <i class="text-slate-400">(${esc(x.docente)})</i>`}${x.estado === 'INACTIVO' ? ' <i class="text-slate-400">(inactivo)</i>' : ''}</td>
       ${[1, 2, 3].map(k => k === t
@@ -6602,7 +6654,7 @@ function pintarEstItems() {
       ${(al => al ? `<div class="text-[11px] rounded-xl p-2 border ${al.alerta ? 'bg-red-50 border-red-300 text-red-800 font-bold' : 'bg-slate-50 border-slate-200 text-slate-600'}">${al.alerta ? '⚠️ Alerta temprana: ' : 'Sin alerta: '}${esc(al.txt)} (la alerta se activa desde el ${d.alertaPct}%)</div>` : (d.esPrep ? `<div class="text-[10px] text-slate-500">Alerta temprana (Preparatoria): se activa cuando el ${d.alertaPct}% o más de los indicadores evaluados están entre E- y C+. NE no cuenta.</div>` : ''))(alertaItemsCli(e))}
       ${bloq ? '<div class="text-[11px] bg-slate-100 border rounded-xl p-2">🔒 Hay calificaciones registradas por otro docente: no se pueden modificar.</div>' : ''}
       <div class="overflow-x-auto"><table class="w-full planilla"><thead><tr><th class="w-40">Ámbito</th><th style="text-align:left">Destreza, competencia, saber o indicador</th>${ROMANO.map((r, i) => `<th class="w-20 ${i + 1 === t ? 'bg-emerald-100' : ''}">${r}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
-      <div><label class="lbl">Observación del ${t}° trimestre (logros y avances)</label><input id="it-obs" class="inp" maxlength="1500" value="${esc(e.trimestres[t - 1].obs || '')}" ${ed ? '' : 'disabled'}></div>
+      <div><label class="lbl">${d.parcial ? 'Recomendación del parcial ' + d.parcial + ' (sale en el informe de fin de parcial)' : 'Observación del ' + t + '° trimestre (logros y avances)'}</label><input id="it-obs" class="inp" maxlength="1500" value="${esc(e.trimestres[t - 1].obs || '')}" ${ed ? '' : 'disabled'}></div>
     </div>`;
   $('pl-acciones').innerHTML = ed ? `<button onclick="guardarItemsEst(false)" class="btn btn-ok">💾 Guardar</button> <button onclick="guardarItemsEst(true)" class="btn btn-primary">💾 Guardar y siguiente ▶</button>` : '';
 }
@@ -6637,7 +6689,7 @@ function renderObsTutor(d) {
   if (S.ot.idx >= d.estudiantes.length) S.ot.idx = 0;
   const e = d.estudiantes[S.ot.idx], ed = d.permiso.editable && estHab(d, e), hechas = d.estudiantes.filter(x => x.obs).length; // v4.50
   const conObs = e.docentes.filter(x => x.obs), sinObs = e.docentes.filter(x => !x.obs);
-  $('pl-area').innerHTML = `
+  $('pl-area').innerHTML = barraParcial(d, d.nParciales, 'Trimestre') + (d.parcial ? `<div class="text-[11px] mb-2 bg-sky-50 border border-sky-200 rounded-xl p-2">Recomendación para la familia del <b>parcial ${d.parcial}</b>: sale en el informe de fin de ese parcial (Instructivo 2026).</div>` : '') + `
     <div class="text-[11px] mb-2 bg-violet-50 border border-violet-200 rounded-xl p-2">📝 Observación general del ${d.trimestre}° trimestre para la boleta. A la izquierda están las observaciones que escribió cada docente en su asignatura (solo lectura); en base a ellas escriba la observación del estudiante. Llevan ${hechas} de ${d.estudiantes.length}.</div>
     <div class="flex flex-wrap gap-2 items-center mb-2">
       <button onclick="moverObsTutor(-1)" class="btn btn-sec py-1" ${S.ot.idx === 0 ? 'disabled' : ''}>◀</button>
