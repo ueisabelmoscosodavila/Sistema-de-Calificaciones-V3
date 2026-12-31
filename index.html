@@ -790,6 +790,20 @@
       <div class="card space-y-2"><h3 class="font-black text-sm">🔀 Cambio de jornada o paralelo de un estudiante</h3>
         <div class="flex gap-2 items-end"><div class="flex-1"><label class="lbl">Cédula del estudiante</label><input id="adm-cc-ced" class="inp font-mono" inputmode="numeric"></div>
         <button onclick="buscarCambioAdm()" class="btn btn-sec">🔍 Buscar</button></div></div>
+      <!-- v4.61: respaldo de calificaciones en PDF (se descarga en esta computadora; no se guarda en Drive) -->
+      <div class="card space-y-2"><h3 class="font-black text-sm">📦 Respaldo de calificaciones en PDF</h3>
+        <p class="text-[11px] text-slate-500">Se arma en esta computadora, un curso a la vez, y se descarga. No se guarda nada en Drive. Son datos de menores de edad: guárdelos en un lugar seguro. Cada descarga queda en Auditoría.</p>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><label class="lbl">Año lectivo</label><select id="rp-anio" class="inp"><option value="">Año actual</option></select></div>
+          <div><label class="lbl">Jornada</label><select id="rp-jor" class="inp"><option value="Todas">Todas</option><option>Matutina</option><option>Vespertina</option></select></div>
+          <div><label class="lbl">Docente</label><select id="rp-doc" class="inp"><option value="">Todos</option></select></div>
+          <div><label class="lbl">Periodo</label><select id="rp-per" class="inp"><option value="1">1.er trimestre</option><option value="2">2.º trimestre</option><option value="3">3.er trimestre</option><option value="ANUAL">Anual</option></select></div>
+        </div>
+        <div class="flex flex-wrap gap-3 text-xs"><label class="flex items-center gap-1"><input type="checkbox" id="rp-asig" checked> Informes por asignatura</label>
+          <label class="flex items-center gap-1"><input type="checkbox" id="rp-sab" checked> Sábanas de cada curso</label>
+          <label class="flex items-center gap-1"><input type="checkbox" id="rp-bol"> Boletas de cada estudiante</label></div>
+        <div class="flex gap-2"><button onclick="respOpciones()" class="btn btn-sec">↻ Cargar listas</button><button onclick="respGenerar()" class="btn btn-primary">⬇️ Generar y descargar</button></div>
+        <div id="rp-area" class="text-[11px]"></div></div>
       <!-- v4.38: opciones que solo ve el Administrador -->
       <div class="card space-y-2"><h3 class="font-black text-sm">⚙️ Carpetas, comunicados y recordatorios (solo Administrador)</h3>
         <div id="ca38" class="text-xs space-y-2"><p class="text-slate-400">Cargando…</p></div></div>
@@ -1662,7 +1676,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.60';
+const VERSION_CLIENTE = '4.61';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2016,6 +2030,90 @@ async function anularCambio(id) {
   const m = prompt('Anular el cambio: la ficha vuelve al curso anterior (no se borra ninguna calificación).\n\nMotivo:'); if (!m) return;
   await run(async () => { const r = await apiT('apiAnularCambioCurso', id, m); toast(r.mensaje, 'ok'); histCambios(); });
   if ($('est-body')) try { cargarEstudiantes(); } catch (e) { /* nada */ }
+}
+// ---- v4.61: Respaldo de calificaciones en PDF (descarga; nada se guarda en Drive) ----
+async function respOpciones() {
+  await run(async () => {
+    const o = await apiT('apiRespaldoOpciones');
+    $('rp-anio').innerHTML = `<option value="">Año actual${o.anioActual ? ' (' + esc(o.anioActual) + ')' : ''}</option>` + o.anios.map(a => `<option value="${esc(a.id)}">${esc(a.anio)}</option>`).join('');
+    $('rp-doc').innerHTML = '<option value="">Todos</option>' + o.docentes.map(d => `<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join('');
+  });
+}
+function respFiltros() {
+  const f = { jornada: $('rp-jor').value, idDocente: $('rp-doc').value, periodo: $('rp-per').value, contenido: { asig: $('rp-asig').checked, sabana: $('rp-sab').checked, boletas: $('rp-bol').checked } };
+  if ($('rp-anio').value) f.archivo = $('rp-anio').value;
+  return f;
+}
+let _h2p = null;
+function cargarHtml2pdf() {
+  if (window.html2pdf) return Promise.resolve(true);
+  if (_h2p) return _h2p;
+  _h2p = new Promise(res => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; sc.onload = () => res(!!window.html2pdf); sc.onerror = () => res(false); document.head.appendChild(sc); setTimeout(() => res(!!window.html2pdf), 20000); });
+  return _h2p;
+}
+/** Arma el HTML de todos los informes de un curso con el mismo diseño de los informes del sistema. */
+function respHtmlCurso(reps) {
+  const partes = [];
+  reps.forEach(r => {
+    try { mostrarReporte(r); const a5 = $('print-area').classList.contains('a5'); partes.push(`<div class="rep${a5 ? ' a5' : ''}" style="break-after:page;page-break-after:always">${$('print-area').innerHTML}</div>`); }
+    catch (e) { partes.push(`<div class="rep"><p>No se pudo armar «${esc(r._etiqueta || r.tipo)}»: ${esc(e.message)}</p></div>`); }
+  });
+  return partes.join('');
+}
+function respNombre(c) {
+  const f = S.resp.f, per = f.periodo === 'ANUAL' ? 'Anual' : f.periodo + 'T', anio = $('rp-anio').selectedOptions[0] ? $('rp-anio').selectedOptions[0].textContent.replace(/[^0-9-]/g, '') : '';
+  return ('Respaldo_' + (anio || 'anio') + '_' + c.jornada + '_' + c.grado + '_' + c.paralelo + '_' + per + (S.resp.docente ? '_' + S.resp.docente : '')).replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_-]+/g, '_') + '.pdf';
+}
+async function respGenerar() {
+  const f = respFiltros();
+  let L = null;
+  await run(async () => { L = await apiT('apiRespaldoCursos', f); });
+  if (!L) return;
+  if (!L.cursos.length) return toast('No hay cursos con esos filtros.', 'err');
+  if (!confirm('Se generarán ' + L.cursos.length + ' PDF (uno por curso). Puede tardar varios minutos; no cierre esta pestaña. ¿Continuar?')) return;
+  const auto = await cargarHtml2pdf();
+  S.resp = { f, cursos: L.cursos, docente: L.docente, i: 0, auto, hechos: 0, errores: [], titulo: document.title };
+  if (auto) { await respAuto(); } else { toast('No se pudo cargar la descarga automática: se abrirá cada curso para «Guardar como PDF».', 'warn'); respManual(0); }
+}
+function respBarra(txt) {
+  let b = $('rp-barra'); if (!b) { document.body.insertAdjacentHTML('beforeend', '<div id="rp-barra" class="no-print fixed top-2 left-1/2 -translate-x-1/2 z-[60] bg-white border-2 border-sky-600 rounded-2xl shadow-xl p-3 text-xs max-w-xl w-[95%]"></div>'); b = $('rp-barra'); }
+  b.innerHTML = txt;
+}
+async function respAuto() {
+  const R = S.resp;
+  for (let i = 0; i < R.cursos.length; i++) {
+    const c = R.cursos[i];
+    respBarra(`📦 Respaldo en PDF: curso <b>${i + 1} de ${R.cursos.length}</b> – ${esc(c.grado + ' ' + c.paralelo + ' (' + c.jornada + ')')}…<div class="h-2 bg-slate-200 rounded mt-1"><div class="h-2 bg-sky-600 rounded" style="width:${Math.round(i * 100 / R.cursos.length)}%"></div></div>`);
+    try {
+      const d = await apiT('apiRespaldoCurso', Object.assign({}, R.f, c));
+      (d.errores || []).forEach(e => R.errores.push(c.grado + ' ' + c.paralelo + ': ' + e));
+      if (!d.reportes.length) continue;
+      const html = respHtmlCurso(d.reportes);
+      await window.html2pdf().set({ margin: 6, filename: respNombre(c), image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 1.6, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } })
+        .from(`<div class="rep" style="width:277mm;background:#fff;color:#000">${html}</div>`, 'string').save();
+      R.hechos++;
+    } catch (e) { R.errores.push(c.grado + ' ' + c.paralelo + ': ' + e.message); }
+  }
+  $('v-print').classList.add('hidden'); $('v-app').classList.remove('hidden');
+  respBarra(`✅ Respaldo terminado: <b>${R.hechos}</b> PDF descargado(s) de ${R.cursos.length} curso(s).${R.errores.length ? `<details class="mt-1"><summary>⚠️ ${R.errores.length} aviso(s)</summary>${R.errores.map(esc).join('<br>')}</details>` : ''}<div class="text-right mt-1"><button onclick="$('rp-barra').remove()" class="btn btn-sec py-0.5">Cerrar</button></div>`);
+}
+/** Si la descarga automática no está disponible: cada curso se abre con «🖨️ Guardar como PDF» y «Siguiente». */
+async function respManual(i) {
+  const R = S.resp; R.i = i;
+  if (i >= R.cursos.length) { document.title = R.titulo || document.title; $('v-print').classList.add('hidden'); $('v-app').classList.remove('hidden'); respBarra(`✅ Respaldo terminado (${R.cursos.length} curso(s)).<div class="text-right mt-1"><button onclick="$('rp-barra').remove()" class="btn btn-sec py-0.5">Cerrar</button></div>`); return; }
+  const c = R.cursos[i];
+  respBarra(`📦 Curso <b>${i + 1} de ${R.cursos.length}</b> – ${esc(c.grado + ' ' + c.paralelo + ' (' + c.jornada + ')')}: preparando…`);
+  let d = null;
+  try { d = await apiT('apiRespaldoCurso', Object.assign({}, R.f, c)); } catch (e) { R.errores.push(e.message); }
+  if (!d || !d.reportes.length) return respManual(i + 1);
+  const html = respHtmlCurso(d.reportes);
+  $('print-area').classList.remove('a5', 'a4x2'); $('print-area').innerHTML = html;
+  $('page-size').textContent = '@page{size:A4 landscape;margin:8mm}';
+  $('v-app').classList.add('hidden'); $('v-print').classList.remove('hidden');
+  document.title = respNombre(c).replace(/\.pdf$/, '');
+  respBarra(`📦 Curso <b>${i + 1} de ${R.cursos.length}</b> – ${esc(c.grado + ' ' + c.paralelo + ' (' + c.jornada + ')')}${(d.errores || []).length ? ' · ⚠️ ' + d.errores.length + ' aviso(s)' : ''}
+    <div class="flex gap-2 mt-2"><button onclick="window.print()" class="btn btn-primary py-1">🖨️ Guardar como PDF</button><button onclick="respManual(${i + 1})" class="btn btn-sec py-1">Siguiente ▶</button><button onclick="respManual(${R.cursos.length})" class="btn bg-slate-100 py-1">Terminar</button></div>`);
 }
 // ---- Bajas ----
 function abrirBaja(id) {
@@ -5090,9 +5188,11 @@ function plCambio(cargar) {
 function soloEstDe(d) { const ok = d.permiso && d.permiso.editable, extra = d.permisoRef || d.permisoMejora; return ok ? (d.permiso.soloEst || null) : (extra && extra.editable ? (extra.soloEst || null) : null); }
 /** v4.60: sigla de lo que falta para la nota del trimestre. */
 function sigFalta(f) { return f === 'INSUMOS' ? 'SF' : (f === 'PROYECTO' ? 'SP' : 'SE'); }
-function estHab(d, e) { if (e && salioEst(e)) return false; const se = soloEstDe(d); return !se || (e && se.includes(e.id)); }
+function estHab(d, e) { if (e && salioEst(e) && !salEditable(d, e)) return false; const se = soloEstDe(d); return !se || (e && se.includes(e.id)); }
 /** v4.58: estudiante que se cambió a otro curso (sigue en la planilla del docente anterior, solo consulta). */
 function salioEst(e) { return !!(e && String(e.nombres || '').includes('🔀 pasó a')); }
+/** v4.61: el docente anterior puede registrar lo de antes del cambio en los cortes que empezaron antes de esa fecha. */
+function salEditable(d, e) { return !!(d && e && (d.salEdit || []).some(x => x.id === e.id)); }
 function avisoNoHab() { return '<div class="p-2 mb-2 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700">🔒 Este estudiante no está incluido en la apertura parcial: solo puede consultar.</div>'; }
 function banner(d) {
   const b = $('pl-banner'), ok = d.permiso.editable, extra = d.permisoRef || d.permisoMejora, okX = !ok && extra && extra.editable;
@@ -5106,8 +5206,9 @@ function banner(d) {
     if (tr) { tr.querySelectorAll('input,select,textarea').forEach(x => { x.disabled = true; }); tr.classList.add('opacity-50'); } }), 0);
   // v4.58: quien se cambió de jornada o paralelo se ve en gris y no se puede escribir
   if (d.estudiantes && d.estudiantes.some(salioEst)) {
-    b.innerHTML += `<div class="mt-1 font-normal">🔀 Los estudiantes marcados «pasó a…» se cambiaron de curso: sus notas se ven, pero ya no se registran aquí.</div>`;
-    setTimeout(() => d.estudiantes.forEach((e, i) => { if (!salioEst(e)) return; const tr = document.querySelector(`#pl-area tr[data-row="${i}"]`);
+    const ed = (d.salEdit || []);
+    b.innerHTML += `<div class="mt-1 font-normal">🔀 Los estudiantes marcados «pasó a…» se cambiaron de curso: sus notas se ven, pero ya no se registran aquí.${ed.length ? ` <b>En este corte puede registrar lo de antes del cambio</b> (hasta el ${ed.map(x => esc(String(x.hasta).split('-').reverse().join('/'))).join(', ')}): lo que guarde pasa al nuevo curso si esa casilla está libre.` : ''}</div>`;
+    setTimeout(() => d.estudiantes.forEach((e, i) => { if (!salioEst(e) || salEditable(d, e)) return; const tr = document.querySelector(`#pl-area tr[data-row="${i}"]`);
       if (tr) { tr.querySelectorAll('input,select,textarea,button').forEach(x => { x.disabled = true; }); tr.classList.add('opacity-50'); } }), 0);
   }
 }
