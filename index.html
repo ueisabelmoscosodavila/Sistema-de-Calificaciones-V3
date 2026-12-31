@@ -1699,7 +1699,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.63';
+const VERSION_CLIENTE = '4.64';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -2521,7 +2521,8 @@ async function cargarInstitucion() {
     $('cfg-body').innerHTML = r.config.filter(c => c.parametro !== 'Habilidades_AIA' && !/^Firma_General_\d$/.test(c.parametro)).map(c => `<div><label class="lbl">${esc(c.parametro.replace(/_/g, ' '))} <span class="font-normal text-slate-500">· ${esc(c.descripcion)}</span></label>
       <input class="inp cfg" data-p="${esc(c.parametro)}" value="${esc(c.valor)}"></div>`).join('');
     $('dir-body').innerHTML = r.directivos.map(d => `<div class="border rounded-xl p-2 space-y-1">
-      <div class="font-bold">${esc(d.cargo)} <span class="font-mono text-sky-800">(${esc(d.usuario)})</span></div>
+      <div class="font-bold">${esc(d.cargo)}${d.jornada ? ` <span class="text-emerald-700">· ${d.jornada === 'Ambas' ? 'Ambas jornadas' : 'Jornada ' + esc(d.jornada)}</span>` : ''} <span class="font-mono text-sky-800">(${esc(d.usuario)})</span></div>
+      ${d.valido === false ? '<div class="text-[11px] font-bold text-red-700">⚠️ Este rol no lo reconoce el sistema: quien entre con este usuario no tendrá permisos. Pase sus datos al cargo correcto y ponga INACTIVO en la columna Estado de la hoja Directivos.</div>' : ''}
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-1">
         <input id="dir-${d.rol}" class="inp" value="${esc(d.nombre)}" placeholder="Nombre con título">
         <input id="dirc-${d.rol}" class="inp font-mono" value="${esc(d.cedula)}" placeholder="Cédula" title="Si esta autoridad también dicta clases, use la MISMA cédula de su ficha de docente: así podrá cambiar entre el rol administrativo y el de docente.">
