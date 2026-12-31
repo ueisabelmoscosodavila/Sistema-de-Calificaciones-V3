@@ -111,6 +111,8 @@
   #pl-area table.planilla thead th { background-color: #f1f5f9; background-clip: padding-box; }
   #pl-area table.planilla tbody tr:not([id^="com-"]) > td:nth-child(2), #pl-area table.planilla thead tr:last-child > th:nth-child(2) { position: sticky; left: 0; z-index: 2; background: #fff; box-shadow: 2px 0 0 #e2e8f0; }
   #pl-area table.planilla thead tr:last-child > th:nth-child(2) { z-index: 5; background: #f1f5f9; }
+  #pl-area table.planilla.it-tab tbody tr > td, #pl-area table.planilla.it-tab thead th { position: static !important; box-shadow: none !important; } /* v4.65: columnas alineadas */
+  #pl-area table.planilla.it-tab tbody tr > td.c { text-align: center !important; }
   #pl-barra { position: sticky; top: 0; z-index: 20; background: #fff; padding: 6px 0; border-bottom: 1px solid #e2e8f0; }
   #pl-avisos { display: none; }
   #pl-corte-info, #pl-subs { display: none !important; } /* v4.26.3: ahora están en el menú superior */
@@ -1336,13 +1338,13 @@
 <div id="m-bol" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
   <div class="bg-white max-w-md w-full p-5 rounded-3xl space-y-3 text-xs">
     <h3 class="font-black text-sm">🧾 Imprimir boletas de calificaciones</h3>
-    <p class="text-slate-600">Elija el curso y el tipo de boleta. <b>Trimestral</b>: por asignatura el promedio de los insumos (70 %) y el proyecto interdisciplinar (30 %) del trimestre, con el comportamiento y la asistencia debajo. <b>Anual</b>: todas las asignaturas con el 1°, 2° y 3° trimestre y el promedio anual.</p>
+    <p class="text-slate-600">Elija el curso y el tipo de boleta. <b>Trimestral</b>: <span id="bo-ayuda">la nota de cada asignatura del trimestre, con el comportamiento y la asistencia debajo.</span> <b>Anual</b>: todas las asignaturas con el 1°, 2° y 3° trimestre y el promedio anual.</p>
     <div class="grid grid-cols-2 gap-2">
       <div><label class="lbl">Jornada</label><select id="bo-jor" class="inp" onchange="boEstudiantes()"></select></div>
       <div><label class="lbl">Año de básica / curso</label><select id="bo-gra" class="inp" onchange="boEstudiantes()"></select></div>
       <div><label class="lbl">Paralelo</label><select id="bo-par" class="inp" onchange="boEstudiantes()"></select></div>
       <div class="col-span-2"><label class="lbl">Tamaño de impresión</label><select id="bo-papel" class="inp"><option value="A5">Una boleta por hoja A5</option><option value="A4x2">Dos boletas por hoja A4 (con línea de corte)</option></select></div>
-      <div><label class="lbl">Tipo de boleta</label><select id="bo-modo" class="inp" onchange="$('bo-trim-l').textContent = this.value === 'ANUAL' ? 'Hasta el trimestre' : 'Trimestre'"><option value="TRIMESTRAL">Trimestral (70 % + 30 %)</option><option value="P1">Informe de fin de parcial 1</option><option value="P2">Informe de fin de parcial 2</option><option value="P3">Informe de fin de parcial 3 (Inicial, Preparatoria y Elemental)</option><option value="ANUAL">Anual (1°, 2° y 3° trimestre)</option></select></div>
+      <div><label class="lbl">Tipo de boleta</label><select id="bo-modo" class="inp" onchange="$('bo-trim-l').textContent = this.value === 'ANUAL' ? 'Hasta el trimestre' : 'Trimestre'"><option value="TRIMESTRAL">Trimestral</option><option value="P1">Informe de fin de parcial 1</option><option value="P2">Informe de fin de parcial 2</option><option value="P3">Informe de fin de parcial 3 (Inicial, Preparatoria y Elemental)</option><option value="ANUAL">Anual (1°, 2° y 3° trimestre)</option></select></div>
       <div><label class="lbl" id="bo-trim-l">Trimestre</label><select id="bo-trim" class="inp"></select></div>
       <div class="col-span-2"><label class="lbl">Estudiante</label><select id="bo-est" class="inp"></select></div>
     </div>
@@ -1476,7 +1478,7 @@ const f2 = v => (v === '' || v == null || isNaN(Number(v))) ? '' : Number(v).toF
 const PARENTESCOS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a mayor', 'Representante legal', 'Otro'];
 const NEE_OPC = ['Ninguna', 'Grado 1 (No asociada a discapacidad)', 'Grado 2 (No asociada a discapacidad)', 'Grado 3 (Asociada a discapacidad)'];
 const CONDUCTA = [{ v: 'A', t: 'A – Muy satisfactorio' }, { v: 'B', t: 'B – Satisfactorio' }, { v: 'C', t: 'C – Poco satisfactorio' }, { v: 'D', t: 'D – Mejorable' }, { v: 'E', t: 'E – Insatisfactorio' }];
-const INI_TXT = { I: 'Iniciada', EP: 'En proceso', A: 'Adquirida', NE: 'No evaluada' }; // valores antiguos
+const INI_TXT = { I: 'Iniciada', EP: 'En proceso', A: 'Adquirida', NE: 'No estudiada' }; // valores antiguos
 const LETRAS = ['E-', 'E+', 'D-', 'D+', 'C-', 'C+', 'B-', 'B+', 'A-', 'A+'];          // Art. 7 Acuerdo 82-A
 const rangoL = v => { const i = LETRAS.indexOf(v); return i >= 0 ? i + 1 : ({ I: 2, EP: 5, A: 9 })[v] || null; };
 const bandaL = v => { if (v === 'NE') return 'No estudiada / no trabajada'; const r = rangoL(v); return !r ? '' : (r >= 7 ? 'Destreza o aprendizaje alcanzado' : (r >= 5 ? 'Destreza o aprendizaje en proceso de desarrollo' : 'Destreza o aprendizaje iniciado')); };
@@ -1699,7 +1701,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.64';
+const VERSION_CLIENTE = '4.66';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1854,14 +1856,17 @@ function aplicarLectura() {
   if (S.ses && S.ses.rol === 'DOCENTE' && (S.cat.lectura || []).includes(SUB_FUN[S.sub]) && $('pl-acciones')) $('pl-acciones').querySelectorAll('button').forEach(b => { if (RX_ACCION.test(b.getAttribute('onclick') || '')) b.classList.add('hidden'); });
 }
 // v4.56: límites de caracteres en las observaciones (contador «85 / 120»; el servidor también los controla)
-const LIMITES = [['#ot-txt', 250], ['[id^="mo-"]', 120], ['#it-obs', 120], ['[id^="io-"]', 120], ['[id^="robs-"]', 100], ['[id^="qo-"]', 100], ['[id^="ko-"]', 100], ['[id^="aso-"]', 100],
+const LIMITES = [['#ot-txt', 'P40'], ['[id^="mo-"]', 'P40'], ['#it-obs', 'P40'], ['[id^="io-"]', 'P40'], // v4.65: observaciones de boletas = 40 palabras ['[id^="robs-"]', 100], ['[id^="qo-"]', 100], ['[id^="ko-"]', 100], ['[id^="aso-"]', 100],
   ['#ap-mot', 150], ['#apx-mot', 150], ['#cfx-mot', 150], ['#cf-mot', 150], ['#ds-obs', 150], ['#bj-mot', 150]];
+function contarPal(v) { return String(v || '').trim().split(/\s+/).filter(w => w).length; }
 function aplicarLimites() {
   LIMITES.forEach(([sel, max]) => document.querySelectorAll(sel).forEach(el => {
     if (!/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.dataset.lim) return;
-    el.dataset.lim = max; el.maxLength = Math.max(max, (el.value || '').length); // lo ya guardado (más largo) se ve completo; solo se puede acortar
+    el.dataset.lim = max;
+    const pal = typeof max === 'string', m = pal ? Number(max.slice(1)) : max;
+    if (!pal) el.maxLength = Math.max(max, (el.value || '').length); // lo ya guardado (más largo) se ve completo; solo se puede acortar
     const c = document.createElement('div'); c.className = 'lim-cont'; c.style.cssText = 'font-size:9px;color:#64748b;text-align:right;line-height:1';
-    const pint = () => { const n = (el.value || '').length; c.textContent = n + ' / ' + max; c.style.color = n > max ? '#b91c1c' : '#64748b'; if (n <= max) el.maxLength = max; };
+    const pint = () => { const n = pal ? contarPal(el.value) : (el.value || '').length; c.textContent = n + ' / ' + m + (pal ? ' palabras' : ''); c.style.color = n > m ? '#b91c1c' : '#64748b'; if (!pal && n <= max) el.maxLength = max; };
     el.addEventListener('input', pint); pint(); el.insertAdjacentElement('afterend', c);
   }));
 }
@@ -2518,7 +2523,8 @@ async function cargarInstitucion() {
     if ($('fg-body')) $('fg-body').innerHTML = [1, 2, 3].map(i => { const v = String((FG.find(c => c.parametro === 'Firma_General_' + i) || {}).valor || '').split('|').map(x => x.trim());
       return `<div class="grid grid-cols-1 sm:grid-cols-3 gap-1"><input id="fg-n-${i}" class="inp" placeholder="Nombre con título (firma ${i})" value="${esc(v[0] || '')}"><input id="fg-c-${i}" class="inp" placeholder="Cargo" value="${esc(v[1] || '')}">
         <select id="fg-r-${i}" class="inp">${opts(['', 'ELABORADO', 'REVISADO', 'APROBADO'], (v[2] || '').toUpperCase(), 'Sin rótulo')}</select></div>`; }).join('');
-    $('cfg-body').innerHTML = r.config.filter(c => c.parametro !== 'Habilidades_AIA' && !/^Firma_General_\d$/.test(c.parametro)).map(c => `<div><label class="lbl">${esc(c.parametro.replace(/_/g, ' '))} <span class="font-normal text-slate-500">· ${esc(c.descripcion)}</span></label>
+    const NOTA_P = { Peso_Formativo: ' (solo Media, Superior y Bachillerato)', Peso_Sumativo: ' (solo Media, Superior y Bachillerato)', Elemental_Usa_Sumativa: ' (desde el Instructivo 2026 Elemental no usa 70/30; solo afecta trimestres anteriores)' }; // v4.66
+    $('cfg-body').innerHTML = r.config.filter(c => c.parametro !== 'Habilidades_AIA' && !/^Firma_General_\d$/.test(c.parametro)).map(c => `<div><label class="lbl">${esc(c.parametro.replace(/_/g, ' '))} <span class="font-normal text-slate-500">· ${esc(c.descripcion)}${NOTA_P[c.parametro] ? `<b class="text-amber-700">${NOTA_P[c.parametro]}</b>` : ''}</span></label>
       <input class="inp cfg" data-p="${esc(c.parametro)}" value="${esc(c.valor)}"></div>`).join('');
     $('dir-body').innerHTML = r.directivos.map(d => `<div class="border rounded-xl p-2 space-y-1">
       <div class="font-bold">${esc(d.cargo)}${d.jornada ? ` <span class="text-emerald-700">· ${d.jornada === 'Ambas' ? 'Ambas jornadas' : 'Jornada ' + esc(d.jornada)}</span>` : ''} <span class="font-mono text-sky-800">(${esc(d.usuario)})</span></div>
@@ -2906,10 +2912,12 @@ const PL_TIT = {
   obst: ['⭐ Observaciones del tutor', 'Observación de cada estudiante para la boleta del trimestre.'],
   efb: ['🎓 Evaluación final de Bachillerato', 'Registro del tutor/a de 3.º de Bachillerato.']
 };
+/** v4.65: nombre del corte como lo ve el curso («Parcial 3» o «Corte 2 / Parcial 2»), no el guardado en Periodos. */
+function nomCorteCli(id, sinRespaldo) { if (!id) return ''; const c = periodosCurso('CORTE', $('pl-trim').value, $('pl-jor').value, $('pl-gra').value).find(p => p.id === id); return c ? c.nombre : (sinRespaldo ? '' : (((S.cat.periodos || []).find(p => p.id === id) || {}).nombre || '')); }
 // v4.41: el trimestre (y el corte) en que se registra se ve en grande, para no confundirse
 function plTrimGrande() {
   const w = $('pl-trim-big'); if (!w) return;
-  const T = Number($('pl-trim').value), corte = usaCorteSub() ? ((S.cat.periodos || []).find(p => p.id === $('pl-corte').value) || {}).nombre : '';
+  const T = Number($('pl-trim').value), corte = usaCorteSub() ? nomCorteCli($('pl-corte').value) : ''; // v4.65: nombre según el subnivel
   if (!T || S.sub === 'ppea' || !$('pl-asig').value && !SUBS_TUTOR.includes(S.sub)) { w.innerHTML = ''; return; } // PPE es anual
   const col = ['', '#0369a1', '#7c3aed', '#047857'][T] || '#0369a1';
   w.innerHTML = `<div class="mt-2 rounded-2xl px-4 py-2 text-white font-black flex flex-wrap items-center gap-2" style="background:${col}"><span class="text-base">📌 Está registrando en el ${T}.º TRIMESTRE</span>${corte ? `<span class="px-2 py-0.5 rounded-full bg-white/25 text-sm">${esc(corte)}</span>` : ''}<span class="text-[11px] font-semibold opacity-90">Revise que sea el trimestre correcto antes de guardar.</span></div>`;
@@ -4702,7 +4710,16 @@ function abrirBoletaModal() {
   $('bo-trim').innerHTML = opts(TRIMS, $('inf-trim').value || trimestreActual());
   abrirModal('m-bol'); boEstudiantes();
 }
+/** v4.66: el 70/30 solo se menciona en Media, Superior y Bachillerato. */
+function boAyuda() {
+  const g = $('bo-gra').value, x = (S.cat.grados || []).find(y => y.g === g), o = x ? Number(x.o) : 0;
+  const t = o && o <= 1 ? 'las destrezas de todos los docentes con su letra (A+ … E-, NE: no estudiada), con el comportamiento debajo.' : (o && o <= 4 ? 'por asignatura el promedio de los parciales del trimestre, con su equivalencia cualitativa, el comportamiento y la asistencia debajo.' : 'por asignatura el promedio de los insumos (70 %) y la evaluación sumativa / proyecto (30 %) del trimestre, con el comportamiento y la asistencia debajo.');
+  if ($('bo-ayuda')) $('bo-ayuda').textContent = t;
+  const op = $('bo-modo') && $('bo-modo').querySelector('option[value="TRIMESTRAL"]'); if (op) op.textContent = o >= 5 ? 'Trimestral (70 % + 30 %)' : 'Trimestral';
+  const p3 = $('bo-modo') && $('bo-modo').querySelector('option[value="P3"]'); if (p3) { p3.hidden = o >= 5; if (o >= 5 && $('bo-modo').value === 'P3') $('bo-modo').value = 'TRIMESTRAL'; }
+}
 async function boEstudiantes() {
+  try { boAyuda(); } catch (e) {}
   const f = { jornada: $('bo-jor').value, grado: $('bo-gra').value, paralelo: $('bo-par').value };
   $('bo-est').innerHTML = '<option value="">Cargando…</option>';
   try {
@@ -5194,10 +5211,14 @@ function plCtx() {
     parcial: ['items', 'cond', 'obst'].includes(S.sub) ? S.plParcial : 0 };
 }
 /** v4.60: botones Parcial 1 · 2 · 3 · Trimestre (desde el trimestre del Instructivo 2026). */
+function fCorta(y) { return y ? String(y).slice(0, 10).split('-').reverse().join('/') : ''; }
 function barraParcial(d, n, txtT) {
   if (!d || !d.n82) return '';
   const act = Number(d.parcial || 0), b = (v, t) => `<button onclick="irParcial(${v})" class="btn py-1 ${act === v ? 'bg-sky-700 text-white' : 'btn-sec'}">${t}</button>`;
-  return `<div class="flex flex-wrap gap-2 items-center mb-2 text-[11px]"><b>Instructivo 2026:</b>${Array.from({ length: n || 3 }, (_, i) => b(i + 1, 'Parcial ' + (i + 1))).join('')}${b(0, txtT || 'Trimestre')}</div>`;
+  // v4.65: cada parcial se abre con su corte; el nombre según el subnivel; 🔒 si aún no empieza o no tiene fechas
+  const g1 = grupoParcial($('pl-gra') ? $('pl-gra').value : '') === 1, nom = i => g1 ? 'Parcial ' + i : 'Corte ' + i + ' / Parcial ' + i;
+  const est = i => { const x = (d.parEst || [])[i - 1]; if (!x) return ''; return x.estado === 'PRÓXIMO' ? ` 🔒 desde ${fCorta(x.inicio).slice(0, 5)}` : (x.estado === 'SIN FECHAS' ? ' 🔒 sin fechas' : (x.estado === 'CERRADO' ? ' ✔' : '')); };
+  return `<div class="flex flex-wrap gap-2 items-center mb-2 text-[11px]"><b>Instructivo 2026:</b>${Array.from({ length: n || 3 }, (_, i) => b(i + 1, nom(i + 1) + est(i + 1))).join('')}${b(0, txtT || 'Trimestre')}</div>`;
 }
 function irParcial(v) { if (!seguirSinGuardar()) return; S.plParcial = v; plCargar(); }
 function plCascada() {
@@ -5295,7 +5316,7 @@ function banner(d) {
   const b = $('pl-banner'), ok = d.permiso.editable, extra = d.permisoRef || d.permisoMejora, okX = !ok && extra && extra.editable;
   const que = d.permisoRef ? 'REFUERZOS' : 'MEJORAS';
   b.className = 'p-3 rounded-2xl text-xs font-bold border ' + (ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : (okX ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-amber-50 border-amber-200 text-amber-900'));
-  b.innerHTML = `${ok ? '✏️ EDICIÓN HABILITADA' : (okX ? '🔁 SOLO ' + que : '👁️ SOLO CONSULTA')} · ${esc(d.periodo.nombre)} (${esc(d.periodo.inicio)} a ${esc(d.periodo.cierre)}) · ${esc(okX ? extra.motivo : d.permiso.motivo)}`;
+  b.innerHTML = `${ok ? '✏️ EDICIÓN HABILITADA' : (okX ? '🔁 SOLO ' + que : '👁️ SOLO CONSULTA')} · ${esc((d.periodo.tipo === 'CORTE' && nomCorteCli(d.periodo.id, true)) || d.periodo.nombre)}${d.periodo.inicio ? ` (${fCorta(d.periodo.inicio)} a ${fCorta(d.periodo.cierre)})` : ''} · ${esc(okX ? extra.motivo : d.permiso.motivo)}`;
   // v4.49/4.50: apertura parcial por estudiante → las filas de los demás se ven pero quedan bloqueadas (no se puede escribir)
   const se = soloEstDe(d);
   if (se && d.estudiantes) b.innerHTML += `<div class="mt-1 font-normal">🔒 Solo se pueden editar: <b>${esc(d.estudiantes.filter(e => se.includes(e.id)).map(e => e.nombres).join(', ') || '—')}</b>. Los demás estudiantes están bloqueados.</div>`;
@@ -6136,7 +6157,7 @@ function mostrarReporte(r) {
     const nv = [{ codigo: 'ALC', nombre: 'Alcanzado (A+ a B-)', letras: [] }, { codigo: 'PRO', nombre: 'En proceso (C+ y C-)', letras: [] }, { codigo: 'INI', nombre: 'Iniciado (D+ a E-)', letras: [] }];
     const pct = (c, i) => { const t = c[0] + c[1] + c[2]; return t ? (c[i] * 100 / t).toFixed(0) + '%' : '—'; };
     const bloques = r.ambitos.map(a => `<table><thead><tr><th colspan="9" style="text-align:left">ÁMBITO: ${esc(a.nombre)}</th></tr>
-      <tr><th>Trimestre</th><th style="text-align:left">Destreza</th><th>Alcanzado</th><th>%</th><th>En proceso</th><th>%</th><th>Iniciado</th><th>%</th><th>No evaluada</th></tr></thead><tbody>
+      <tr><th>Trimestre</th><th style="text-align:left">Destreza</th><th>Alcanzado</th><th>%</th><th>En proceso</th><th>%</th><th>Iniciado</th><th>%</th><th>No estudiada</th></tr></thead><tbody>
       ${a.destrezas.map(d => `<tr><td class="c">${esc(d.corte)}</td><td>${esc(d.desc)}</td><td class="c">${d.conteo[0]}</td><td class="c">${pct(d.conteo, 0)}</td><td class="c">${d.conteo[1]}</td><td class="c">${pct(d.conteo, 1)}</td><td class="c">${d.conteo[2]}</td><td class="c">${pct(d.conteo, 2)}</td><td class="c">${d.conteo[3]}</td></tr>`).join('')}
       <tr><td colspan="2" class="b">Total del ámbito</td><td class="c b">${a.conteo[0]}</td><td class="c b">${pct(a.conteo, 0)}</td><td class="c b">${a.conteo[1]}</td><td class="c b">${pct(a.conteo, 1)}</td><td class="c b">${a.conteo[2]}</td><td class="c b">${pct(a.conteo, 2)}</td><td class="c b">${a.conteo[3]}</td></tr></tbody></table>`).join('');
     const filasG = r.ambitos.map(a => ({ nombre: a.nombre, conteo: a.conteo.slice(0, 3) }));
@@ -6194,7 +6215,7 @@ function mostrarReporte(r) {
       ficha([['Jornada', F.jornada], ['Curso', curso], ['Asignatura', r.asignatura], ['Docente', r.tutor]]) +
       (nI ? tabla(['N°', 'Estudiante'].concat(r.cortes, ['Observación']), filas) : '<p class="c" style="padding:10px">Esta asignatura aún no tiene destrezas registradas en este curso.</p>') +
       (nI ? tabla(['N°', 'Ámbito', 'Destreza'], r.leyenda.map(y => `<tr><td class="c">${y.n}</td><td style="font-size:9px">${esc(y.ambito || '')}</td><td style="font-size:9.5px">${esc(y.desc)}</td></tr>`)) : '') +
-      `<div style="font-size:9px;margin-top:3px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no evaluada en el periodo.</div>` +
+      `<div style="font-size:9px;margin-top:3px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no estudiada en el periodo.</div>` +
       firmas([[r.tutor, 'Docente', 'REALIZADO'], vice(r)]) + norma(r);
   } else if (r.tipo === 'trimestral_inicial') {
     orient = 'landscape';
@@ -6255,8 +6276,8 @@ function mostrarReporte(r) {
     const pags = (r.fichas || []).map(x => {
       let cuerpo;
       if (r.inicial) {
-        cuerpo = tabla(['Ámbito', 'Destreza', 'Parcial ' + r.parcial], x.items.map(it => `<tr${it.proyecto ? ' style="background:#f1f5f9"' : ''}><td style="font-size:9px">${esc(it.ambito || '')}</td><td style="font-size:9.5px">${it.proyecto ? '<b>' + esc(it.desc) + '</b>' : esc(it.desc)}${it.asignatura && !it.proyecto ? `<div style="font-size:7.5px;color:#555">${esc(it.asignatura === 'Destrezas (Docente de Aula)' ? 'Docente de aula' : it.asignatura)}</div>` : ''}</td><td class="c b">${esc(it.val || '—')}</td></tr>`)) +
-          `<div style="font-size:8.5px;margin-top:3px"><b>Escala:</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no estudiada${x.items.some(it => it.val === 'SP') ? ' · <b>SP</b> = sin valoración del proyecto' : ''}.</div>`;
+        cuerpo = tabla(['Ámbitos de aprendizaje', 'Destrezas'].concat(Array.from({ length: r.nParciales || 3 }, (_, q) => ROMANO[q] + (q + 1 === r.parcial ? ' ◀' : ''))), x.items.map(it => `<tr${it.proyecto ? ' style="background:#f1f5f9"' : ''}><td style="font-size:9px">${esc(it.ambito || '')}</td><td style="font-size:9.5px">${it.proyecto ? '<b>' + esc(it.desc) + '</b>' : esc(it.desc)}</td>${(it.vals || [it.val]).map((v, q) => `<td class="c ${q + 1 === r.parcial ? 'b' : ''}">${esc(v || '')}</td>`).join('')}</tr>`)) +
+          `<div style="font-size:8.5px;margin-top:3px"><b>Escala:</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE: no estudiada${x.items.some(it => it.val === 'SP') ? ' · <b>SP</b> = sin valoración del proyecto' : ''}.</div>`;
       } else {
         cuerpo = tabla(['Asignatura', 'Promedio del parcial', 'Equivalencia'], x.materias.map(m => `<tr><td>${esc(m.asignatura)}</td><td class="c b">${m.prom === '' ? `<span style="color:#b91c1c">${esc(m.sigla)}</span>` : f2(m.prom)}</td><td class="c">${m.letra ? esc(m.letra) + ' – ' + esc(m.desc) : ''}</td></tr>`)) +
           `<div style="font-size:8.5px;margin-top:3px">Promedio simple truncado de los aportes del parcial${r.elemental && r.parcial === r.nParciales ? ' (en este parcial el proyecto cuenta como un aporte)' : ''}.${x.materias.some(m => m.sigla === 'SP') ? ' <b>SP</b> = sin proyecto: falta la disciplinar o la interdisciplinar.' : ''}</div>`;
@@ -6275,7 +6296,7 @@ function mostrarReporte(r) {
     h = r.fichas.map(fi => {
       const T = Number(F.trimestre), lt = (v, k) => k + 1 > T ? '' : esc(v || '');
       const I = r.inst || {}, grad = String(F.grado || '').toUpperCase();
-      const filas = (fi.items || []).map(it => `<tr><td class="b c" style="width:19%;vertical-align:middle;font-size:9px">${esc(String(it.ambito || 'Sin ámbito').toUpperCase())}</td><td style="font-size:9.5px">${it.proyecto ? '<b>' + esc(it.desc) + '</b>' : esc(it.desc)}${it.asignatura && !it.proyecto ? `<div style="font-size:7.5px;color:#555">${esc(it.asignatura === 'Destrezas (Docente de Aula)' ? 'Docente de aula' : it.asignatura)}</div>` : ''}</td>${it.t.map((v, k) => `<td class="c b" style="width:6.5%">${lt(v, k)}</td>`).join('')}</tr>`).join('');
+      const filas = (fi.items || []).map(it => `<tr><td class="b c" style="width:19%;vertical-align:middle;font-size:9px">${esc(String(it.ambito || 'Sin ámbito').toUpperCase())}</td><td style="font-size:9.5px">${it.proyecto ? '<b>' + esc(it.desc) + '</b>' : esc(it.desc)}</td>${it.t.map((v, k) => `<td class="c b" style="width:6.5%">${lt(v, k)}</td>`).join('')}</tr>`).join('');
       const tItems = `<table><thead><tr><th rowspan="2" style="width:19%">ÁMBITO</th><th rowspan="2">DESTREZAS</th><th colspan="3">TRIMESTRES</th></tr><tr><th>I</th><th>II</th><th>III</th></tr></thead><tbody>
         ${filas || `<tr><td colspan="5" class="c" style="padding:8px">Sin destrezas registradas en el ${T}° trimestre.</td></tr>`}</tbody></table>`;
       const tAIA = `<table style="margin-top:6px"><thead><tr><th style="text-align:left">MATERIA</th><th style="width:15%">TRIMESTRE I</th><th style="width:15%">TRIMESTRE II</th><th style="width:15%">TRIMESTRE III</th></tr></thead><tbody>
@@ -6290,7 +6311,7 @@ function mostrarReporte(r) {
         <div style="font-size:11px;margin:4px 0"><b>Nombre Estudiante:</b> ${esc(fi.nombres)} &nbsp;&nbsp; <b>Cédula:</b> ${esc(fi.cedula)}</div>
         ${tItems}${tAIA}
         <table style="margin-top:6px"><tr><th style="text-align:left">OBSERVACIONES DEL DOCENTE TUTOR/A</th></tr><tr><td style="height:10mm;vertical-align:top">${esc(fi.obsTutor || '')}</td></tr></table>${trans}
-        <p style="font-size:9px;margin-top:4px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no evaluada en el periodo.</p>
+        <p style="font-size:9px;margin-top:4px"><b>Escala (Art. 7 y 35):</b> A+ A- B+ B- destreza alcanzada · C+ C- en proceso de desarrollo · D+ D- E+ E- iniciada · NE no estudiada en el periodo.</p>
         ${firmasBase([[I.rectora, 'MÁXIMA AUTORIDAD'], [r.tutor, 'DOCENTE TUTOR/A']])}</div>`;
     }).join('') || '<p>No hay estudiantes.</p>';
     if ((r.sinItems || []).length) h = `<div class="no-print" style="margin:6px 0;padding:8px;border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;font-size:12px">⚠️ <b>Sin destrezas registradas en este curso:</b> ${esc(r.sinItems.join(' · '))}. Ese docente debe crear sus destrezas (ítems) y registrar las letras en este mismo curso para que salgan en la boleta. (Este aviso no se imprime.)</div>` + h; // v4.58
@@ -6520,7 +6541,7 @@ function mostrarReporte(r) {
 // ============================================================================
 const CA_COLOR = { 'ABIERTO': 'bg-red-100 text-red-800 border-red-300', 'EN SEGUIMIENTO': 'bg-amber-100 text-amber-900 border-amber-300', 'CERRADO': 'bg-emerald-100 text-emerald-800 border-emerald-300', 'ANULADO': 'bg-slate-200 text-slate-600 border-slate-300' };
 const caBadge = e => `<span class="px-1.5 py-0.5 rounded border font-bold text-[10px] whitespace-nowrap ${CA_COLOR[e] || ''}">${esc(e)}</span>`;
-const fCorta = y => y ? String(y).slice(0, 10).split('-').reverse().join('/') : '';
+
 async function iniCasos() {
   await run(async () => {
     const r = S.casosInfo = await apiT('apiCasosInfo');
@@ -6730,8 +6751,8 @@ function renderItems(d) {
   if (!S.it || S.it.key !== key) S.it = { key, idx: 0, cat: !d.misItems };
   if (S.it.idx >= d.estudiantes.length) S.it.idx = 0;
   const mios = d.items.filter(x => x.mio), otros = d.items.filter(x => !x.mio);
-  $('pl-area').innerHTML = barraParcial(d, d.nParciales, 'Trimestre (calculado)') + (d.n82 ? `<div class="text-[11px] mb-2 bg-sky-50 border border-sky-200 rounded-xl p-2">${d.parcial ? `Está registrando las letras del <b>parcial ${d.parcial}</b>. La letra del trimestre la calcula el sistema con el promedio de los parciales (NE no cuenta).` : 'Vista del <b>trimestre</b>: las letras se calculan con los parciales y no se escriben aquí; puede escribir la observación del trimestre.'}</div>` : '') + `
-    <div class="text-[11px] mb-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2">🧩 <b>${esc(d.asignatura)}</b> · ${d.trimestre}° trimestre · Programa Piloto CNC: cada ítem tiene su <b>ámbito</b> y la <b>destreza, competencia, saber o indicador</b> con su código. Se califica por estudiante: A+ … E- o <b>NE</b> (no evaluado). Solo usted modifica sus ítems y sus calificaciones.</div>
+  $('pl-area').innerHTML = barraParcial(d, d.nParciales, 'Anual (I · II · III)') + (d.n82 ? `<div class="text-[11px] mb-2 bg-sky-50 border border-sky-200 rounded-xl p-2">${d.parcial ? `Está registrando las letras del <b>parcial ${d.parcial}</b>. La letra del trimestre la calcula el sistema con el promedio de los parciales (NE no cuenta).` : 'Vista del <b>trimestre</b>: las letras se calculan con los parciales y no se escriben aquí; puede escribir la observación del trimestre.'}</div>` : '') + `
+    <div class="text-[11px] mb-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2">🧩 <b>${esc(d.asignatura)}</b> · ${d.trimestre}° trimestre · Programa Piloto CNC: cada ítem tiene su <b>ámbito</b> y la <b>destreza, competencia, saber o indicador</b> con su código. Se califica por estudiante: A+ … E- o <b>NE</b> (no estudiada). Solo usted modifica sus ítems y sus calificaciones.</div>
     <div class="flex flex-wrap gap-2 items-center mb-2">
       <button onclick="S.it.cat=!S.it.cat;pintarCatItems()" class="btn btn-sec">📚 Mis ítems (${mios.filter(x => x.estado !== 'INACTIVO').length})</button>
       ${d.copiarDe.length ? `<select id="it-cpar" class="inp" style="width:auto;min-width:70px">${d.copiarDe.map(p => `<option>${esc(p)}</option>`).join('')}</select><button onclick="copiarItems()" class="btn btn-sec">📋 Copiar mis ítems de ese paralelo</button>` : ''}
@@ -6834,13 +6855,19 @@ function pintarEstItems() {
   const lista = LETRAS.slice().reverse().concat(['NE']);
   let bloq = 0;
   const grupos = d.ambitos.concat(['']).map(a => ({ a, its: vis.filter(x => (x.ambito || '') === a || (a === '' && !d.ambitos.includes(x.ambito))) })).filter(g => g.its.length);
+  const nP = d.nParciales || 3, futuro = k => { const z = (d.parEst || [])[k - 1]; return z && (z.estado === 'PRÓXIMO' || z.estado === 'SIN FECHAS'); };
+  const g1 = grupoParcial(d.grado || ($('pl-gra') && $('pl-gra').value)) === 1, cab = d.parcial ? Array.from({ length: nP }, (_, i) => g1 ? 'P' + (i + 1) : 'C' + (i + 1) + '/P' + (i + 1)) : ROMANO, hoyCol = d.parcial ? d.parcial : t;
   const filas = grupos.map(g => g.its.map((x, j) => {
     const cur = (e.trimestres[t - 1].valores || {})[x.id] || '', aut = (e.trimestres[t - 1].autores || {})[x.id];
     const ajena = cur && aut && aut !== d.idDocente; if (ajena && ed) bloq++;
     const editable = ed && x.mio && x.estado !== 'INACTIVO' && !ajena && !d.soloObs; // v4.60: en el trimestre las letras se calculan
     return `<tr>${j === 0 ? `<td rowspan="${g.its.length}" class="font-bold text-[10px] text-emerald-900 bg-emerald-50 align-top" style="text-align:left">${esc(g.a || 'Sin ámbito')}</td>` : ''}
       <td style="text-align:left" class="text-[11px]">${esc(x.descripcion)}${x.mio ? '' : ` <i class="text-slate-400">(${esc(x.docente)})</i>`}${x.estado === 'INACTIVO' ? ' <i class="text-slate-400">(inactivo)</i>' : ''}</td>
-      ${[1, 2, 3].map(k => k === t
+      ${d.parcial // v4.65: en un parcial se ven los parciales del trimestre (P1 · P2 · P3); en «Anual» los trimestres I · II · III
+        ? Array.from({ length: nP }, (_, i) => i + 1).map(k => k === d.parcial
+          ? `<td class="c">${editable ? `<select data-item="${esc(x.id)}" class="inp text-[11px] it-val" style="width:4.5rem">${opts(lista, cur, '—')}</select>` : `<b>${esc(cur || '—')}</b>`}</td>`
+          : `<td class="c text-slate-500">${esc(((e.parciales || [])[k - 1] || {})[x.id] || (futuro(k) ? '🔒' : ''))}</td>`).join('')
+        : [1, 2, 3].map(k => k === t
         ? `<td class="c">${editable ? `<select data-item="${esc(x.id)}" class="inp text-[11px] it-val" style="width:4.5rem">${opts(lista, cur, '—')}</select>` : `<b>${esc(cur || '—')}</b>`}</td>`
         : `<td class="c text-slate-500">${esc((e.trimestres[k - 1].valores || {})[x.id] || '')}</td>`).join('')}</tr>`;
   }).join('')).join('');
@@ -6855,8 +6882,9 @@ function pintarEstItems() {
       <div class="font-black text-sm">${nomEst(e)}</div>${d.permiso.editable && !ed ? avisoNoHab() : ''}
       ${(al => al ? `<div class="text-[11px] rounded-xl p-2 border ${al.alerta ? 'bg-red-50 border-red-300 text-red-800 font-bold' : 'bg-slate-50 border-slate-200 text-slate-600'}">${al.alerta ? '⚠️ Alerta temprana: ' : 'Sin alerta: '}${esc(al.txt)} (la alerta se activa desde el ${d.alertaPct}%)</div>` : (d.esPrep ? `<div class="text-[10px] text-slate-500">Alerta temprana (Preparatoria): se activa cuando el ${d.alertaPct}% o más de los indicadores evaluados están entre E- y C+. NE no cuenta.</div>` : ''))(alertaItemsCli(e))}
       ${bloq ? '<div class="text-[11px] bg-slate-100 border rounded-xl p-2">🔒 Hay calificaciones registradas por otro docente: no se pueden modificar.</div>' : ''}
-      <div class="overflow-x-auto"><table class="w-full planilla"><thead><tr><th class="w-40">Ámbito</th><th style="text-align:left">Destreza, competencia, saber o indicador</th>${ROMANO.map((r, i) => `<th class="w-20 ${i + 1 === t ? 'bg-emerald-100' : ''}">${r}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
-      <div><label class="lbl">${d.parcial ? 'Recomendación del parcial ' + d.parcial + ' (sale en el informe de fin de parcial)' : 'Observación del ' + t + '° trimestre (logros y avances)'}</label><input id="it-obs" class="inp" maxlength="1500" value="${esc(e.trimestres[t - 1].obs || '')}" ${ed ? '' : 'disabled'}></div>
+      <div class="overflow-x-auto"><table class="w-full planilla it-tab"><thead><tr><th class="w-40">Ámbito</th><th style="text-align:left">Destreza, competencia, saber o indicador</th>${cab.map((r, i) => `<th class="w-20 ${i + 1 === hoyCol ? 'bg-emerald-100' : ''}">${r}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>
+      <div><label class="lbl">${d.parcial ? 'Observación del parcial ' + d.parcial + ' (sale en la boleta del parcial)' : 'Observación del ' + t + '° trimestre (sale en la boleta trimestral)'}</label><input id="it-obs" class="inp" maxlength="1500" value="${esc(e.trimestres[t - 1].obs || '')}" ${ed ? '' : 'disabled'}>
+        ${!d.parcial && e.obsSug && ed && e.obsSug !== (e.trimestres[t - 1].obs || '') ? `<div class="text-[11px] mt-1 p-2 rounded-xl bg-sky-50 border border-sky-200">💡 Sugerida (parcial ${e.obsSugP}): <i>${esc(e.obsSug)}</i> <button type="button" class="btn btn-sec py-0.5 text-[10px]" onclick="$('it-obs').value=${esc(JSON.stringify(e.obsSug))};$('it-obs').dispatchEvent(new Event('input'));S.sucio=true">usar</button></div>` : ''}</div>
     </div>`;
   $('pl-acciones').innerHTML = ed ? `<button onclick="guardarItemsEst(false)" class="btn btn-ok">💾 Guardar</button> <button onclick="guardarItemsEst(true)" class="btn btn-primary">💾 Guardar y siguiente ▶</button>` : '';
 }
@@ -6910,7 +6938,8 @@ function renderObsTutor(d) {
       <div class="space-y-2">
         <label class="lbl">Observación del docente tutor/a (sale en la boleta)</label>
         <textarea id="ot-txt" class="inp" rows="9" maxlength="1500" ${ed ? '' : 'disabled'} placeholder="Logros, dificultades y recomendaciones del trimestre…">${esc(e.obs)}</textarea>
-        <div class="text-[10px] text-slate-500">Máximo 1500 caracteres. Si no escribe nada, la boleta muestra las observaciones de los docentes por asignatura.</div>
+        ${!d.parcial && e.obsSug && ed && e.obsSug !== e.obs ? `<div class="text-[11px] p-2 rounded-xl bg-sky-50 border border-sky-200">💡 Sugerida (parcial ${e.obsSugP}): <i>${esc(e.obsSug)}</i> <button type="button" class="btn btn-sec py-0.5 text-[10px]" onclick="$('ot-txt').value=${esc(JSON.stringify(e.obsSug))};$('ot-txt').dispatchEvent(new Event('input'));S.sucio=true">usar</button></div>` : ''}
+        <div class="text-[10px] text-slate-500">Máximo 40 palabras. Si no escribe nada, la boleta muestra las observaciones de los docentes por asignatura.</div>
       </div>
     </div>`;
   $('pl-acciones').innerHTML = ed ? '<button onclick="guardarObsTutor(false)" class="btn btn-ok">💾 Guardar</button> <button onclick="guardarObsTutor(true)" class="btn btn-primary">💾 Guardar y siguiente ▶</button>' : '';
