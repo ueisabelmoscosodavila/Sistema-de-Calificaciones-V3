@@ -290,6 +290,16 @@
           </div>
           <div id="gc-resumen" class="flex flex-wrap gap-1 text-[10px]"></div>
         </div>
+        <!-- v4.62: parciales por subnivel (Instructivo 2026) -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 space-y-2 text-xs">
+          <div class="font-black">📘 Parciales por subnivel (Instructivo 2026)</div>
+          <p class="text-[11px] text-slate-600">Inicial, Preparatoria y Elemental tienen <b>3 parciales</b>; Media, Superior y Bachillerato, <b>2</b> (se muestran como «Corte 1 / Parcial 1»). Si el trimestre ya tiene cortes generales, el primero sigue siendo el <b>Parcial 1 de todos</b> (lo registrado no se mueve) y se crean los parciales 2 y 3 de Inicial, Preparatoria y Elemental. Las fechas las pone Rectorado.</p>
+          <div class="flex flex-wrap gap-2 items-end">
+            <div><label class="lbl">Trimestre</label><select id="gp-trim" class="inp"><option value="2">2° trimestre</option><option value="3">3° trimestre</option><option value="1">1° trimestre</option></select></div>
+            <div><label class="lbl">Jornada</label><select id="gp-jor" class="inp"><option>Ambas</option><option>Matutina</option><option>Vespertina</option></select></div>
+            <button onclick="crearParcialesSub()" class="btn btn-ok">⚙️ Crear parciales por subnivel</button>
+          </div>
+        </div>
         <div class="overflow-x-auto border rounded-2xl"><table class="tabla"><thead><tr>
           <th>Nombre</th><th>Tipo</th><th>Trimestre</th><th>Jornada</th><th>Cursos</th><th>Inicio</th><th>Cierre</th><th title="Solo para cortes: cuántos insumos registra el docente en ese corte (1 a 9)">Máx. insumos</th><th>Estado hoy</th><th>Observación</th><th></th>
         </tr></thead><tbody id="per-body"></tbody></table></div>
@@ -1172,6 +1182,17 @@
   </div>
 </div>
 
+<!-- v4.62: MODAL CURSOS DE UN PERIODO (por subnivel) -->
+<div id="m-pcur" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
+  <div class="bg-white max-w-lg w-full p-5 rounded-3xl space-y-3 text-xs max-h-[95vh] overflow-y-auto">
+    <h3 class="font-black text-sm">Cursos de «<span id="pc-tit"></span>»</h3>
+    <select id="pc-modo" class="inp"></select>
+    <div id="pc-lista" class="space-y-2"></div>
+    <p class="text-[10px] text-slate-500">Marque un subnivel para seleccionar todos sus años, o solo algunos años (por ejemplo, solo 3° Bachillerato).</p>
+    <div class="flex gap-2"><button onclick="cerrarModal('m-pcur')" class="btn bg-slate-100 w-1/2">Cancelar</button><button onclick="guardarCursosPer()" class="btn btn-primary w-1/2">Aceptar</button></div>
+  </div>
+</div>
+
 <!-- v4.58: MODAL CAMBIO DE JORNADA O PARALELO -->
 <div id="m-cambio" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
   <div class="bg-white max-w-xl w-full p-5 rounded-3xl space-y-3 text-xs max-h-[95vh] overflow-y-auto">
@@ -1667,6 +1688,8 @@ function estadoIniC(vals) {
   return LETRAS[Math.min(10, Math.max(1, Math.round(rs.reduce((a, b) => a + b, 0) / rs.length))) - 1];
 }
 const esElementalSinSum = g => { const o = ordenG(g); return o >= 2 && o <= 4 && !S.cat.params.elemSum; };
+/** v4.63: ¿ese trimestre está en el plan piloto? (sumativa = solo el proyecto) */
+const pilotoCli = t => { const pt = (S.cat.params || {}).pilotoT; return pt && pt[t] !== undefined ? !!pt[t] : !!(S.cat.params || {}).piloto; };
 
 // ============================================================================
 // INICIO, LOGIN Y NAVEGACIÓN
@@ -1676,7 +1699,7 @@ api('apiInfoPublica').then(i => {
   revisarVersion(i.version);
 }).catch(() => {});
 // ---- v4.20: la página se actualiza sola cuando hay una versión nueva del sistema ----
-const VERSION_CLIENTE = '4.61';
+const VERSION_CLIENTE = '4.63';
 function revisarVersion(v) {
   if (!v || v === VERSION_CLIENTE || EN_APPS_SCRIPT) return;
   if (S.sucio) return; // nunca se recarga con notas sin guardar
@@ -1885,10 +1908,21 @@ async function refrescarCatalogo() { S.cat = await apiT('apiCatalogos'); }
 
 // v4.5: si el curso tiene cortes propios (p. ej. 3° Bachillerato) se usan esos; si no, los generales
 function periodosCurso(tipo, trim, jornada, grado) {
+  // v4.62: igual que el servidor – cortes propios del curso + generales que no lo excluyen ni se cruzan en fechas; nombres «Parcial n» desde el Instructivo 2026
   const all = S.cat.periodos.filter(p => p.tipo === tipo && p.trimestre === Number(trim) && (p.jornada === 'Ambas' || p.jornada === jornada || jornada === 'Ambas'));
-  const esp = grado ? all.filter(p => (p.grados || []).includes(grado)) : [];
-  return esp.length ? esp : all.filter(p => !(p.grados || []).length);
+  if (!grado) return all.filter(p => !(p.grados || []).length);
+  const esp = all.filter(p => (p.grados || []).includes(grado));
+  if (tipo !== 'CORTE') return esp.length ? esp : all.filter(p => !(p.grados || []).length);
+  const cruza = (a, b) => !a.inicio || !a.cierre || !b.inicio || !b.cierre || (a.inicio <= b.cierre && b.inicio <= a.cierre);
+  const gen = all.filter(p => !(p.grados || []).length && !(p.excluir || []).includes(grado) && !esp.some(x => cruza(p, x)));
+  const out = esp.concat(gen).sort((a, b) => String(a.inicio || '9').localeCompare(String(b.inicio || '9')) || String(a.id).localeCompare(String(b.id)));
+  const d = Number((S.cat || {}).desde82 || 0);
+  if (d && Number(trim) >= d) { const par = grupoParcial(grado) === 1; return out.map((p, i) => Object.assign({}, p, { nombre: par ? 'Parcial ' + (i + 1) : 'Corte ' + (i + 1) + ' / Parcial ' + (i + 1) })); }
+  return out;
 }
+/** v4.62: 1 = Inicial, Preparatoria y Elemental (3 parciales) · 2 = Media, Superior y Bachillerato (2 parciales). */
+function grupoParcial(g) { const x = (S.cat.grados || []).find(y => y.g === g); return x && Number(x.o) <= 4 ? 1 : 2; }
+function gradosGrupo(n) { return (S.cat.grados || []).filter(y => (Number(y.o) <= 4 ? 1 : 2) === n).map(y => y.g); }
 function cargarCortes(selId, jornada, trim, sel, grado) {
   const cs = periodosCurso('CORTE', trim, jornada, grado);
   const def = sel && cs.find(c => c.id === sel) ? sel : ((cs.find(c => c.estado === 'ABIERTO') || cs[cs.length - 1] || {}).id || '');
@@ -2337,7 +2371,7 @@ async function avisoCortesUI() {
   let box = $('per-aviso82'); if (!box) { const tbl = tb.closest('table'); if (!tbl) return; tbl.parentElement.insertAdjacentHTML('beforebegin', '<div id="per-aviso82"></div>'); box = $('per-aviso82'); }
   try {
     const r = await apiT('apiAvisoCortes');
-    box.innerHTML = (r.avisos || []).length ? `<div class="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px]">⚠️ <b>Instructivo 2026 (desde el ${r.desde}.º trimestre):</b> Inicial, Preparatoria y Elemental necesitan 3 cortes (parciales) por trimestre; Media, Superior y Bachillerato, 2. Use la columna «Grados» para dar cortes propios a unos años.<br>${r.avisos.map(esc).join('<br>')}</div>` : '';
+    box.innerHTML = (r.avisos || []).length ? `<div class="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px]">⚠️ <b>Instructivo 2026 (desde el ${r.desde}.º trimestre):</b> Inicial, Preparatoria y Elemental necesitan 3 cortes (parciales) por trimestre; Media, Superior y Bachillerato, 2. Use «📘 Parciales por subnivel» (arriba) o la columna «Cursos» de la tabla.<br>${r.avisos.map(esc).join('<br>')}</div>` : '';
   } catch (e) { box.innerHTML = ''; }
 }
 function pintarPeriodos() {
@@ -2348,13 +2382,70 @@ function pintarPeriodos() {
     <td><select class="inp" onchange="S.per[${i}].tipo=this.value;pintarPeriodos()">${opts([{ v: 'ANUAL', t: 'Año lectivo' }, { v: 'TRIMESTRE', t: 'Trimestre' }, { v: 'CORTE', t: 'Corte de alerta' }], p.tipo)}</select></td>
     <td><select class="inp" ${p.tipo === 'ANUAL' ? 'disabled' : ''} onchange="S.per[${i}].trimestre=Number(this.value)">${opts(TRIMS, p.trimestre, '—')}</select></td>
     <td><select class="inp" onchange="S.per[${i}].jornada=this.value">${opts(['Ambas', 'Matutina', 'Vespertina'], p.jornada)}</select></td>
-    <td><select class="inp" ${p.tipo === 'ANUAL' ? 'disabled' : ''} onchange="S.per[${i}].grados=this.value?[this.value]:[];pintarPeriodos()">${opts(gradosList(), (p.grados || [])[0] || '', 'Todos los cursos')}</select></td>
+    <td>${p.tipo === 'ANUAL' ? '<span class="text-slate-400 text-[11px]">Todos los cursos</span>' : `<button type="button" onclick="abrirCursosPer(${i})" class="inp text-left text-[11px]" style="min-width:170px">${esc(cursosPerTxt(p))}</button>`}</td>
     <td><input type="date" class="inp" value="${esc(p.inicio)}" onchange="S.per[${i}].inicio=this.value;pintarPeriodos()"></td>
     <td><input type="date" class="inp" value="${esc(p.cierre)}" onchange="S.per[${i}].cierre=this.value;pintarPeriodos()"></td>
     <td>${p.tipo === 'CORTE' ? `<input type="number" min="1" max="9" class="inp w-16" value="${esc(p.maxIns || '')}" placeholder="9" onchange="S.per[${i}].maxIns=this.value">` : '<span class="text-slate-300">—</span>'}</td>
     <td><span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${badge(estadoC(p))}">${estadoC(p)}</span></td>
     <td><input class="inp" value="${esc(p.obs)}" onchange="S.per[${i}].obs=this.value"></td>
     <td><button onclick="eliminarPeriodo(${i})" class="btn bg-red-50 text-red-700 py-1">🗑</button></td></tr>`).join('');
+}
+// ---- v4.62: cursos de un periodo por subnivel («Solo para» o «Excepto») ----
+const SUBN_ORD = ['Inicial', 'Preparatoria', 'Elemental', 'Media', 'Superior', 'Bachillerato'];
+function subnDe(g) { const x = (S.cat.grados || []).find(y => y.g === g); return x ? x.n : ''; }
+function resumenGrados(lista) {
+  const out = [];
+  SUBN_ORD.forEach(n => { const todos = (S.cat.grados || []).filter(y => y.n === n).map(y => y.g); const sel = todos.filter(g => lista.includes(g));
+    if (!sel.length) return; out.push(sel.length === todos.length ? n : sel.join(', ')); });
+  return out.join(' · ');
+}
+function cursosPerTxt(p) {
+  if ((p.grados || []).length) return 'Solo: ' + resumenGrados(p.grados);
+  if ((p.excluir || []).length) return 'Todos excepto: ' + resumenGrados(p.excluir);
+  return 'Todos los cursos';
+}
+function abrirCursosPer(i) {
+  const p = S.per[i], modo = (p.grados || []).length ? 'SOLO' : ((p.excluir || []).length ? 'EXC' : 'TODOS'), sel = modo === 'SOLO' ? p.grados : (modo === 'EXC' ? p.excluir : []);
+  S.perEd = i;
+  $('pc-tit').textContent = p.nombre;
+  $('pc-modo').innerHTML = opts([{ v: 'TODOS', t: 'Todos los cursos' }, { v: 'SOLO', t: 'Solo para los marcados' }].concat(p.tipo === 'CORTE' ? [{ v: 'EXC', t: 'Todos excepto los marcados' }] : []), modo);
+  $('pc-lista').innerHTML = SUBN_ORD.map(n => { const gs = (S.cat.grados || []).filter(y => y.n === n).map(y => y.g); if (!gs.length) return '';
+    return `<div class="border rounded-xl p-2"><label class="flex items-center gap-1 font-bold"><input type="checkbox" class="pc-sub" data-n="${esc(n)}" ${gs.every(g => sel.includes(g)) ? 'checked' : ''} onchange="document.querySelectorAll('.pc-g[data-n=&quot;${esc(n)}&quot;]').forEach(x=>x.checked=this.checked)"> ${esc(n)}</label>
+      <div class="flex flex-wrap gap-x-3 pl-5">${gs.map(g => `<label class="flex items-center gap-1"><input type="checkbox" class="pc-g" data-n="${esc(n)}" value="${esc(g)}" ${sel.includes(g) ? 'checked' : ''}> ${esc(g)}</label>`).join('')}</div></div>`; }).join('');
+  abrirModal('m-pcur');
+}
+function guardarCursosPer() {
+  const p = S.per[S.perEd], modo = $('pc-modo').value, gs = [...document.querySelectorAll('.pc-g:checked')].map(x => x.value);
+  if (modo !== 'TODOS' && !gs.length) return toast('Marque al menos un curso o elija «Todos los cursos».', 'err');
+  p.grados = modo === 'SOLO' ? gs : []; p.excluir = modo === 'EXC' ? gs : [];
+  cerrarModal('m-pcur'); pintarPeriodos(); toast('Listo. Pulse «Grabar fechas en Drive» para guardar.', 'ok');
+}
+/** v4.62: crea los parciales del trimestre por subnivel (Instructivo 2026). Si ya hay cortes generales, el primero sigue siendo el Parcial 1 de todos. */
+function crearParcialesSub() {
+  const tr = Number($('gp-trim').value), jo = $('gp-jor').value, g1 = gradosGrupo(1), g2 = gradosGrupo(2);
+  const tri = S.per.find(p => p.tipo === 'TRIMESTRE' && p.trimestre === tr && (p.jornada === jo || p.jornada === 'Ambas') && !(p.grados || []).length);
+  if (!tri || !tri.inicio || !tri.cierre) return toast('Primero ponga las fechas del ' + tr + '° trimestre.', 'err');
+  const cortes = S.per.filter(p => p.tipo === 'CORTE' && p.trimestre === tr && (p.jornada === jo || p.jornada === 'Ambas'));
+  const gen = cortes.filter(p => !(p.grados || []).length).sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
+  const de1 = cortes.filter(p => (p.grados || []).some(g => g1.includes(g))), de2 = cortes.filter(p => (p.grados || []).some(g => g2.includes(g)));
+  if (de1.length || de2.length) return toast('Este trimestre ya tiene parciales por subnivel. Edítelos en la tabla.', 'err');
+  const nuevo = (nombre, grados, ini, fin) => ({ id: '', nombre, tipo: 'CORTE', trimestre: tr, jornada: jo, grados, excluir: [], inicio: ini, cierre: fin, obs: '' });
+  const partir = (ini, fin, n) => { const d = Math.round((new Date(fin) - new Date(ini)) / 864e5) + 1; return Array.from({ length: n }, (_, k) => [sumarDiasC(ini, Math.floor(d * k / n)), k === n - 1 ? fin : sumarDiasC(ini, Math.floor(d * (k + 1) / n) - 1)]); };
+  const n1 = 'Inicial, Preparatoria y Elemental', n2 = 'Media, Superior y Bachillerato';
+  let msg;
+  if (!gen.length) { // trimestre sin cortes: 3 parciales para el grupo 1 y 2 para el grupo 2
+    partir(tri.inicio, tri.cierre, 3).forEach((f, k) => S.per.push(nuevo(`${tr}T – Parcial ${k + 1} (${n1})`, g1, f[0], f[1])));
+    partir(tri.inicio, tri.cierre, 2).forEach((f, k) => S.per.push(nuevo(`${tr}T – Corte ${k + 1} / Parcial ${k + 1} (${n2})`, g2, f[0], f[1])));
+    msg = 'Se crearon 3 parciales para ' + n1 + ' y 2 para ' + n2 + ' con fechas sugeridas.';
+  } else { // ya hay cortes generales: el primero queda como Parcial 1 de todos (lo registrado no se mueve)
+    const p1 = gen[0], resto = gen.slice(1), finR = resto.length ? resto[resto.length - 1].cierre : tri.cierre, iniR = sumarDiasC(p1.cierre, 1);
+    if (!p1.cierre || !finR || iniR > finR) return toast('Revise las fechas de los cortes del trimestre antes de crear los parciales.', 'err');
+    resto.forEach(p => { p.excluir = Array.from(new Set((p.excluir || []).concat(g1))); });
+    partir(iniR, finR, 2).forEach((f, k) => S.per.push(nuevo(`${tr}T – Parcial ${k + 2} (${n1})`, g1, f[0], f[1])));
+    msg = '«' + p1.nombre + '» sigue siendo el Parcial 1 de todos (lo registrado no se mueve). ' + (resto.length ? 'Los demás cortes generales quedan para ' + n2 + '. ' : '') + 'Se crearon los parciales 2 y 3 para ' + n1 + ' con fechas sugeridas.';
+  }
+  pintarPeriodos();
+  toast(msg + ' Revise las fechas y pulse «Grabar fechas en Drive».', 'ok');
 }
 function agregarPeriodo() { S.per.push({ id: '', nombre: 'Corte de alerta – nuevo', tipo: 'CORTE', trimestre: trimestreActual(), jornada: 'Ambas', inicio: '', cierre: '', obs: '', grados: [] }); pintarPeriodos(); }
 // ---- v4.5: número de cortes de alerta temprana por trimestre (los define Rectorado) ----
@@ -3292,7 +3383,8 @@ function pintarTrimConf(c) {
   $('ca-trim').innerHTML = `<b>Regla de cada trimestre</b> <span class="text-[10px] text-slate-500">Cada trimestre se calcula con su regla (también en la boleta anual). Un trimestre cerrado queda bloqueado 🔒 y sus notas no cambian. El refuerzo se recalcula solo en el trimestre que cambie.</span>
     <div class="overflow-x-auto mt-1"><table class="planilla text-[11px]"><thead class="bg-slate-50"><tr><th class="text-left">Opción</th><th>1.er trimestre</th><th>2.º trimestre</th><th>3.er trimestre</th></tr></thead><tbody>
     ${fila('Cálculo de la evaluación formativa', 'ca-modoT', c.modoT || {}, [['INSUMOS', 'Promedio de todos los insumos'], ['CORTES', 'Promedio de promedios de corte']])}
-    ${fila('Promedio del corte tras el refuerzo', 'ca-refT', c.refModoT || {}, [['JUNTO', 'Insumos + notas del refuerzo'], ['CORTE', 'Promedio del corte + notas del refuerzo']])}</tbody></table></div>
+    ${fila('Promedio del corte tras el refuerzo', 'ca-refT', c.refModoT || {}, [['JUNTO', 'Insumos + notas del refuerzo'], ['CORTE', 'Promedio del corte + notas del refuerzo']])}
+    ${fila('Plan piloto (Elemental a Bachillerato)', 'ca-pilT', c.pilotoT || {}, [['SI', 'SÍ – sumativa = solo el proyecto'], ['NO', 'NO – examen + proyecto (Instructivo)']])}</tbody></table></div>
     ${[1, 2, 3].filter(t => (C[t] || {}).cerrado).map(t => `<div class="text-[10px] text-slate-500">🔒 ${t}° trimestre cerrado: ${esc(C[t].motivo)}.</div>`).join('')}
     <div class="mt-2 p-2 rounded-xl bg-sky-50 border border-sky-200 text-[11px]"><b>📘 Instructivo de Evaluación 2026</b> (escalas A+…E-, Elemental por parciales, letras por parcial en Inicial y Preparatoria, informes de fin de parcial):
       rige desde el <select id="ca-82" class="inp" style="width:auto">${[[1, '1.er trimestre'], [2, '2.º trimestre'], [3, '3.er trimestre'], [0, 'no aplicar']].map(o => `<option value="${o[0]}" ${Number(c.desde82) === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
@@ -3304,10 +3396,12 @@ async function guardarConfAdmin() {
   const modoT = {}, refModoT = {}, camb = [];
   document.querySelectorAll('.ca-modoT:not([disabled])').forEach(x => { modoT[x.dataset.t] = x.value; if (S.confAdm && S.confAdm.modoT[x.dataset.t] !== x.value) camb.push('formativa del ' + x.dataset.t + '° trimestre'); });
   document.querySelectorAll('.ca-refT:not([disabled])').forEach(x => { refModoT[x.dataset.t] = x.value; if (S.confAdm && S.confAdm.refModoT[x.dataset.t] !== x.value) camb.push('refuerzo del ' + x.dataset.t + '° trimestre (se recalculan sus refuerzos)'); });
+  const pilotoT = {}; // v4.63
+  document.querySelectorAll('.ca-pilT:not([disabled])').forEach(x => { pilotoT[x.dataset.t] = x.value; if (S.confAdm && (S.confAdm.pilotoT || {})[x.dataset.t] !== x.value) camb.push('plan piloto del ' + x.dataset.t + '° trimestre'); });
   const d82 = $('ca-82') ? $('ca-82').value : ''; // v4.60
   if (S.confAdm && d82 !== '' && Number(d82) !== Number(S.confAdm.desde82)) camb.push('desde cuándo rige el Instructivo 2026');
   if (camb.length && !confirm('¿Cambiar la regla de: ' + camb.join(', ') + '?\n\nSolo cambia ese trimestre. No se borra ninguna calificación.')) return;
-  await run(async () => { const r = await apiT('apiGuardarConfAdmin', { respaldos: n, mejoraSobre: ms, modoT, refModoT, desde82: d82 }); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
+  await run(async () => { const r = await apiT('apiGuardarConfAdmin', { respaldos: n, mejoraSobre: ms, modoT, refModoT, desde82: d82, pilotoT }); toast(r.mensaje, 'ok'); cargarConfAdmin(); });
 }
 async function verTiempos() {
   await run(async () => {
@@ -5140,8 +5234,10 @@ function plCambio(cargar) {
   else {
     subs = [['form', '📝 Insumos formativos (corte)'], ['ref', '🩹 Refuerzos de estudiantes con alerta temprana']];
     // v4.18: Programa Piloto CNC – la sumativa es el proyecto interdisciplinario
-    if (S.cat.params.piloto) subs.push(['proy', '🧩 Proyecto interdisciplinario (trimestre)']);
-    else if (!esElementalSinSum(g)) subs.push(['sum', '🎯 Evaluación sumativa y mejora (trimestre)']);
+    // v4.63: plan piloto por trimestre – con piloto la sumativa es el proyecto; sin piloto, examen + proyecto (Instructivo 2026)
+    const tSel = Number($('pl-trim').value) || 1, pilT = pilotoCli(tSel), n82T = Number(S.cat.desde82 || 0) && tSel >= Number(S.cat.desde82);
+    if (S.cat.params.piloto || !pilT) subs.push(['proy', '🧩 Proyecto interdisciplinario (trimestre)']);
+    if (!pilT ? (!esElementalSinSum(g) || n82T) : (!S.cat.params.piloto && !esElementalSinSum(g))) subs.push(['sum', esElementalSinSum(g) ? '🎯 Evaluación sumativa (examen) – parcial 3' : '🎯 Evaluación sumativa (examen) y mejora (trimestre)']);
     if (ordenG(g) >= 5) subs.push(['mej', '📝 Mejoras autorizadas']);
   }
   // v4.23: la nota conjunta del proyecto la ingresa el tutor (o el docente designado por Vicerrectorado)
@@ -5589,15 +5685,16 @@ function renderSumativa(d) {
   const ed = d.permiso.editable, dis = ed ? '' : 'disabled', P = S.cat.params;
   const edM = false, disM = 'disabled'; // v4.18: la mejora la autoriza Rectorado/Vicerrectorado y se registra en "📝 Mejoras autorizadas"
   S.pl.edM = edM;
+  const sinPil = d.piloto === false; // v4.63: sin plan piloto se registra el examen
   const usoTxt = u => u ? `Usadas en el año → directas: ${u.dirAsig}/${P.maxDirAsig} asig. · ${u.dirTot}/${P.maxDirTotal} total; con refuerzo: ${u.refAsig}/${P.maxRefAsig} asig. · ${u.refTot}/${P.maxRefTotal} total` : '';
   const rows = d.estudiantes.map((e, i) => `<tr data-row="${i}"><td>${i + 1}</td><td class="font-semibold">${nomEst(e)}</td>
     <td>${e.total}</td><td class="font-bold">${f2(e.promF)}</td><td id="spf-${i}"></td>
-    <td><input class="nota" id="ss-${i}" value="${esc(e.sumativa)}" ${dis}></td>
+    <td><input class="nota" id="ss-${i}" value="${esc(e.sumativa)}" ${dis}>${sinPil ? `<div class="text-[9px] text-slate-500">Proyecto: ${e.proyecto === '' ? '<b class="text-red-700">falta</b>' : f2(e.proyecto)}</div>` : ''}</td>
     <td title="${esc(usoTxt(e.uso))}"><label class="lblref hidden" id="sml-${i}"><input type="checkbox" id="sm-${i}" ${e.aplicaMejora ? 'checked' : ''} ${disM}><span id="smt-${i}">Mejora</span></label>
         <input class="nota ref ${e.aplicaMejora ? '' : 'hidden'}" id="sv-${i}" value="${esc(e.mejora)}" ${disM} placeholder="Nueva">
         <span id="smn-${i}" class="text-[9px] text-slate-400">—</span></td>
     <td id="sef-${i}"></td><td id="sps-${i}"></td><td id="snt-${i}" class="font-black"></td><td id="seq-${i}" class="text-[10px] font-bold text-sky-900" style="display:none"></td>${celdaGrab(i, e.fecha)}</tr>`).join('');
-  $('pl-area').innerHTML = `<div class="text-[11px] text-slate-600 mb-2 bg-slate-50 border rounded-xl p-2 space-y-0.5">
+  $('pl-area').innerHTML = (sinPil ? `<div class="text-[11px] mb-2 bg-amber-50 border border-amber-300 rounded-xl p-2">📘 <b>Sin plan piloto (Instructivo 2026):</b> aquí se registra la nota del <b>examen</b> (evaluación sumativa). ${d.elemental ? 'En Elemental el examen y el proyecto son aportes del último parcial.' : 'La sumativa del trimestre es el <b>promedio del examen y del proyecto</b>; sin las dos notas no se calcula (SE / SP).'}</div>` : '') + `<div class="text-[11px] text-slate-600 mb-2 bg-slate-50 border rounded-xl p-2 space-y-0.5">
       <div>Nota trimestral = ${P.pf}% promedio formativo del trimestre + ${P.ps}% evaluación sumativa (Art. 36). Truncamiento a 2 decimales (Art. 8).</div>
       <div><b>Mejora de la sumativa (Art. 11-13)</b>${d.conMejora ? '' : ' — no aplica en este subnivel'}: sumativa mayor a 7,00 y menor a 9,00 → <b>mejora directa</b> (se promedia, máx. ${f2(P.topeMejDir)}; ${P.maxDirAsig} por asignatura y ${P.maxDirTotal} en el año). Sumativa de 0,01 a 6,99 → <b>mejora con refuerzo</b> (se promedia, máx. ${f2(P.topeMejRef)}; ${P.maxRefAsig} por asignatura y ${P.maxRefTotal} en el año). Con 7,00 exacto o 9,00 o más no hay mejora. La mejora nunca baja la nota inicial.</div></div>
     <div class="overflow-x-auto border rounded-2xl"><table class="w-full planilla"><thead class="bg-slate-100"><tr>
@@ -5614,9 +5711,12 @@ function renderSumativa(d) {
     : (edM ? '<button onclick="guardarSumativa()" class="btn btn-primary">🔁 Guardar mejoras en Drive</button>' : '');
 }
 function recalcSum(i) {
-  const e = S.pl.data.estudiantes[i], s = numC($('ss-' + i).value), ap = $('sm-' + i).checked, m = ap ? numC($('sv-' + i).value) : null;
-  $('ss-' + i).classList.toggle('invalida', Number.isNaN(s)); $('sv-' + i).classList.toggle('invalida', Number.isNaN(m));
-  if (Number.isNaN(s) || Number.isNaN(m)) return;
+  const e = S.pl.data.estudiantes[i], s0 = numC($('ss-' + i).value), ap = $('sm-' + i).checked, m = ap ? numC($('sv-' + i).value) : null;
+  $('ss-' + i).classList.toggle('invalida', Number.isNaN(s0)); $('sv-' + i).classList.toggle('invalida', Number.isNaN(m));
+  if (Number.isNaN(s0) || Number.isNaN(m)) return;
+  // v4.63: sin plan piloto la sumativa es el promedio del examen y del proyecto (sin uno de los dos no hay nota)
+  const s = S.pl.data.piloto === false ? (s0 === null || s0 === '' || e.proyecto === '' ? null : Math.floor(((Number(s0) + Number(e.proyecto)) / 2) * 100 + 1e-6) / 100) : s0;
+  if (S.pl.data.elemental) { ['spf', 'sef', 'sps', 'snt'].forEach(k => { $(k + '-' + i).textContent = ''; }); $('sml-' + i).classList.add('hidden'); return; }
   const c = calcSumC(e.promF === '' ? '' : Number(e.promF), s, ap, m);
   const tipo = S.pl.data.conMejora ? c.tipo : '';
   $('sml-' + i).classList.toggle('hidden', !tipo); $('smn-' + i).classList.toggle('hidden', !!tipo);
